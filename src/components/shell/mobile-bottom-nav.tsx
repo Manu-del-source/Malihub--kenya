@@ -28,7 +28,7 @@ export function MobileBottomNav({ cartCount = 0, sellerEnabled = false }: { cart
       { label: "Account", href: "/account", Icon: UserRound, active: pathname.startsWith("/account") },
     ];
     return (
-      <nav aria-label="Seller navigation" className="pwa-dashboard-bottom-nav fixed inset-x-0 bottom-0 z-[60] border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav aria-label="Seller navigation" className="pwa-dashboard-bottom-nav fixed inset-x-0 bottom-0 z-[60] border-t border-primary/20 bg-card/75 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_36px_rgba(0,0,0,0.18)] backdrop-blur-2xl md:hidden">
         <ul className="mx-auto grid max-w-xl grid-cols-5">
           {sellerTabs.map(({ label, href, Icon, active: isActive }) => (
             <li key={href}>

@@ -29,8 +29,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   });
 
   return (
-    <div className="pwa-dashboard-shell min-h-svh bg-background text-foreground">
-      <header className="pwa-dashboard-header sticky top-0 z-50 border-b border-border bg-card">
+    <div className="pwa-dashboard-shell min-h-svh bg-background/80 text-foreground">
+      <header className="pwa-dashboard-header site-header-surface sticky top-0 z-50 border-b border-border/70">
         <Container className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:flex-nowrap md:gap-5 md:py-4">
           <Link href="/app" className="flex shrink-0 items-center gap-2.5" aria-label="MaliHub home">
             <span aria-hidden className="brand-mark flex h-10 w-10 items-center justify-center rounded-xl text-lg font-extrabold text-primary-foreground">M</span>
@@ -41,7 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
           <form action="/marketplace" method="get" className="order-3 flex w-full min-w-0 md:order-none md:mx-auto md:max-w-2xl md:flex-1">
             <label htmlFor="dashboard-marketplace-search" className="sr-only">Search products and listings</label>
-            <div className="flex h-11 w-full overflow-hidden rounded-full border border-border bg-muted transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15">
+            <div className="glass-control flex h-11 w-full overflow-hidden rounded-full transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15">
               <Search className="ml-3.5 mt-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               <input id="dashboard-marketplace-search" name="q" type="search" enterKeyHint="search" placeholder="Search products, brands and more..." className="min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground" />
               <button type="submit" className="hidden shrink-0 items-center gap-2 bg-primary px-5 text-sm font-bold text-primary-foreground transition hover:bg-primary-400 md:flex">Search</button>
@@ -75,7 +75,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </Container>
 
-        <div className="hidden border-t border-border bg-card md:block">
+        <div className="hidden border-t border-border/60 bg-card/45 backdrop-blur-xl md:block">
           <Container>
             <nav className="pwa-dashboard-links flex items-center gap-1 overflow-x-auto py-2" aria-label="Account navigation">
               <DashboardNavLinks items={primary} />

@@ -24,6 +24,7 @@ import type { RecentInquiry } from "@/services/listing-service";
 import { listSellerOrders } from "@/services/order-service";
 import { formatKes, timeAgo } from "@/utils";
 import { ORDER_STATUS_LABEL } from "@/lib/order-status";
+import { SellerBusinessNameEditor } from "@/components/seller/seller-business-name-editor";
 
 /**
  * Rendered per request — never prerendered: this route reads the session.
@@ -81,7 +82,7 @@ export default async function SellerDashboardPage() {
           <Badge variant={seller.verificationStatus === "VERIFIED" ? "verified" : "default"}>
             {seller.verificationStatus}
           </Badge>
-          <h1 className="mt-2 font-display text-3xl font-medium">{seller.businessName}</h1>
+          <SellerBusinessNameEditor initialName={seller.businessName} />
         </div>
         {isVerified && (
           <Link

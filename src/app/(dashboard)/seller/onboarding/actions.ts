@@ -101,3 +101,51 @@ export async function submitSellerApplicationAction(
     };
   }
 }
+
+
+/**
+ * Lets an authenticated seller change the shop's displayed business name.
+ * The public slug is intentionally preserved so existing shop and listing
+ * links do not break when the display name changes.
+ */
+export async function updateSellerBusinessNameAction(
+  businessName: string
+): Promise<ApiResult<{ businessName: string }>> {
+  const auth = await requireOnboardedActionUser();
+  if (!auth.ok) return { success: false, error: auth.error };
+
+  const normalizedName = businessName.trim().replace(/\s+/g, " ");
+  if (normalizedName.length < 2 || normalizedName.length > 100) {
+    return {
+      success: false,
+      error: "Shop name must be between 2 and 100 characters.",
+    };
+  }
+
+  try {
+    const seller = await prisma.seller.findUnique({
+      where: { userId: auth.user.id },
+      select: { id: true },
+    });
+    if (!seller) {
+      return { success: false, error: "No seller profile was found for this account." };
+    }
+
+    await prisma.seller.update({
+      where: { id: seller.id },
+      data: { businessName: normalizedName },
+    });
+
+    revalidatePath("/seller");
+    revalidatePath("/seller/listings");
+    revalidatePath("/account");
+    revalidatePath("/marketplace");
+    return { success: true, data: { businessName: normalizedName } };
+  } catch (error) {
+    logServerError("updateSellerBusinessNameAction failed", error);
+    return {
+      success: false,
+      error: "We couldn't update your shop name right now. Please try again.",
+    };
+  }
+}

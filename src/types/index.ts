@@ -56,7 +56,7 @@ export type {
 export type ProductWithRelations = Pick<
   Product,
   | "id" | "slug" | "title" | "description" | "priceCents" | "isNegotiable"
-  | "condition" | "brand" | "size" | "sizeSystem" | "availableSizes"
+  | "condition" | "brand" | "size" | "sizeSystem" | "availableSizes" | "packSize"
   | "quantity" | "contactPreference" | "county"
   | "subCounty" | "status" | "favoriteCount"
 > & {

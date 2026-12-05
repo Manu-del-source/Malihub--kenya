@@ -114,8 +114,9 @@ export function PrivateSourcingWorkspace() {
       notes: String(form.get("notes") ?? ""),
     };
     await runAction(async () => {
-      await api("/api/admin/suppliers", { method: "POST", body: JSON.stringify(body) });
+      const created = await api<{ data: { id: string } }>("/api/admin/suppliers", { method: "POST", body: JSON.stringify(body) });
       await loadSuppliers();
+      setSelectedSupplierId(created.data.id);
       formElement.reset();
     }, "Private supplier registered. It remains pending until you complete verification and approve it.");
   }
@@ -165,9 +166,10 @@ export function PrivateSourcingWorkspace() {
       submitForReview: true,
     };
     await runAction(async () => {
-      await api(`/api/admin/suppliers/${selectedSupplierId}/products`, { method: "POST", body: JSON.stringify(body) });
+      const created = await api<{ data: { id: string } }>(`/api/admin/suppliers/${selectedSupplierId}/products`, { method: "POST", body: JSON.stringify(body) });
       await loadProducts(selectedSupplierId);
-      (event.currentTarget as HTMLFormElement | null)?.reset();
+      setSelectedProductId(created.data.id);
+      formElement.reset();
     }, "Product submitted for review. Verify the current stock, cost and delivery charge before approval.");
   }
 

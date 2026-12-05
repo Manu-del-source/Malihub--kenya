@@ -114,7 +114,7 @@ export async function updateSellerBusinessNameAction(
   const auth = await requireOnboardedActionUser();
   if (!auth.ok) return { success: false, error: auth.error };
 
-  const normalizedName = businessName.trim().replace(/\\s+/g, " ");
+  const normalizedName = businessName.trim().replace(/\s+/g, " ");
   if (normalizedName.length < 2 || normalizedName.length > 100) {
     return {
       success: false,

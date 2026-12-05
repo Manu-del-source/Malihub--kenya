@@ -40,6 +40,7 @@ export const listingSchema = z.object({
   size: z.string().trim().max(80).optional().or(z.literal("")),
   sizeSystem: z.enum(["UK", "US", "EU", "CLOTHING", "OTHER"]).optional(),
   availableSizes: z.string().trim().max(250).optional().or(z.literal("")),
+  packSize: z.string().trim().max(80).optional().or(z.literal("")),
   priceCents: z.coerce.number().int().min(100, "Price must be at least KSh 1"),
   priceTiers: z.array(z.object({
     minQuantity: z.coerce.number().int().min(2).max(9999),
@@ -48,7 +49,7 @@ export const listingSchema = z.object({
   isNegotiable: z.boolean().default(false),
   quantity: z.coerce.number().int().min(1).max(9999).default(1),
   county: z.enum(KENYA_COUNTIES, { error: "Select a county" }),
-  town: z.string().trim().min(2, "Enter a town or area").max(80),
+  town: z.string().trim().max(80).optional().or(z.literal("")),
   contactPreference: z.enum(["CALL", "WHATSAPP", "CHAT", "ANY"]).default("ANY"),
   images: boundedArray(
     z.array(listingImageSchema)

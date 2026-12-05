@@ -66,7 +66,7 @@ export async function POST(
           id: supplierProductId,
           isActive: true,
           approvalStatus: "APPROVED",
-          supplier: { status: "APPROVED" },
+          supplier: { status: "APPROVED", isPrivate: false },
         },
         select: {
           id: true,
@@ -78,7 +78,7 @@ export async function POST(
           stockVerifiedAt: true,
           lastSyncedAt: true,
           costStatus: true,
-          supplier: { select: { name: true, status: true, deliveryEstimateMaxDays: true } },
+          supplier: { select: { name: true, status: true, isPrivate: true, deliveryEstimateMaxDays: true } },
         },
       }),
       prisma.category.findUnique({

@@ -98,7 +98,8 @@ export function PrivateSourcingWorkspace() {
 
   async function createSupplier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const name = String(form.get("name") ?? "").trim();
     const counties = Array.from((event.currentTarget.elements.namedItem("deliveryCounties") as HTMLSelectElement).selectedOptions).map((option) => option.value);
     const body = {
@@ -115,7 +116,7 @@ export function PrivateSourcingWorkspace() {
     await runAction(async () => {
       await api("/api/admin/suppliers", { method: "POST", body: JSON.stringify(body) });
       await loadSuppliers();
-      (event.currentTarget as HTMLFormElement | null)?.reset();
+      formElement.reset();
     }, "Private supplier registered. It remains pending until you complete verification and approve it.");
   }
 
@@ -149,7 +150,8 @@ export function PrivateSourcingWorkspace() {
   async function createSupplierProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedSupplierId) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const body = {
       title: String(form.get("title") ?? ""),
       description: String(form.get("description") ?? ""),

@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
       approvalStatus: "APPROVED",
       supplier: {
         status: "APPROVED",
+        isPrivate: false,
         ...(region ? { region } : {}),
       },
       ...(q

@@ -166,3 +166,29 @@ It does not return the raw supplier cost, delivery charge, contacts or notes.
 and stock availability, records a private `SupplierListingCost` snapshot, and
 returns the estimate and stock caveat. Imported listings are still `DRAFT` and
 are never published automatically. See `docs/DROPSHIPPING-OPERATIONS.md`.
+
+## Private local sourcing (administrator-owned seller account)
+
+Private suppliers are intentionally excluded from the shared seller catalogue. An
+administrator who also owns a **verified seller profile** can create a draft
+listing from an approved private supplier product through:
+
+`POST /api/admin/private-sourcing/supplier-products/:id/create-listing`
+
+The request body uses the same fields as the seller import endpoint:
+`categorySlug`, `priceCents`, `county`, `town`, `quantity`, and optional
+`sellerFulfilmentCostCents`.
+
+The endpoint derives the seller from the authenticated administrator's own
+user ID. It does not accept a seller ID, so it cannot create a listing for
+another seller. The source supplier and source product must both be approved,
+active, and eligible under the stock freshness policy. The listing is created
+as `DRAFT`; it is never published automatically. A private cost/profit
+snapshot is recorded separately. Supplier identity, contact details, and
+supplier cost are not included in the product response or buyer-facing copy.
+
+This is an operational foundation, not automatic procurement. After a buyer
+pays, the existing fulfilment workflow still requires supplier confirmation
+and a manual purchase/dispatch record. Do not promise stock or delivery until
+the supplier has confirmed it. If the supplier cannot fulfil, follow the
+existing failure/refund process.

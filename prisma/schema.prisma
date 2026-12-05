@@ -1683,6 +1683,8 @@ model Supplier {
   region         SupplierRegion
   countryCode    String         @default("KE") @map("country_code") @db.VarChar(2)
   status         SupplierStatus @default(PENDING)
+  /// Private sources are visible only in administrator workflows; never offered in the shared seller catalogue.
+  isPrivate      Boolean        @default(false) @map("is_private")
   /// Admin-only business and contact data. Never selected into seller or buyer
   /// responses; registration/KRA identifiers require manual verification.
   legalName      String?        @map("legal_name")

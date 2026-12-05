@@ -21,6 +21,7 @@ export const supplierCreateSchema = z
     name: z.string().trim().min(2).max(120),
     slug: z.string().trim().min(2).max(140).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     region: z.enum(["KENYA", "INTERNATIONAL"]),
+    isPrivate: z.boolean().default(false),
     countryCode: z.string().trim().length(2).transform((v) => v.toUpperCase()),
     legalName: optionalText(200),
     registrationNumber: optionalText(120),

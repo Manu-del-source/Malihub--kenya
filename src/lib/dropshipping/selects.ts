@@ -93,6 +93,7 @@ export const ADMIN_SUPPLIER_SELECT = {
   region: true,
   countryCode: true,
   status: true,
+  isPrivate: true,
   legalName: true,
   registrationNumber: true,
   kraPin: true,

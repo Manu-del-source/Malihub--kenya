@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
         region: v.region,
         countryCode: v.countryCode,
         status: "PENDING",
+        isPrivate: v.isPrivate,
         legalName: emptyToNull(v.legalName),
         registrationNumber: emptyToNull(v.registrationNumber),
         kraPin: emptyToNull(v.kraPin),
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
         submittedAt: new Date(),
         statusChangedAt: new Date(),
       },
-      select: { id: true, name: true, slug: true, status: true, createdAt: true },
+      select: { id: true, name: true, slug: true, status: true, isPrivate: true, createdAt: true },
     });
     await logAuditEvent({
       action: "supplier.created",
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
       actorEmail: guard.actor.email,
       targetType: "supplier",
       targetId: data.id,
-      metadata: { status: "PENDING", region: v.region },
+      metadata: { status: "PENDING", region: v.region, isPrivate: v.isPrivate },
     }).catch(() => undefined);
     return NextResponse.json({ success: true, data }, { status: 201 });
   } catch (error) {

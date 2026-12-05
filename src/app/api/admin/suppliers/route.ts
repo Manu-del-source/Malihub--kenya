@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
         region: v.region,
         countryCode: v.countryCode,
         status: "PENDING",
+        isPrivate: v.isPrivate,
         legalName: emptyToNull(v.legalName),
         registrationNumber: emptyToNull(v.registrationNumber),
         kraPin: emptyToNull(v.kraPin),
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
       actorEmail: guard.actor.email,
       targetType: "supplier",
       targetId: data.id,
-      metadata: { status: "PENDING", region: v.region },
+      metadata: { status: "PENDING", region: v.region, isPrivate: v.isPrivate },
     }).catch(() => undefined);
     return NextResponse.json({ success: true, data }, { status: 201 });
   } catch (error) {

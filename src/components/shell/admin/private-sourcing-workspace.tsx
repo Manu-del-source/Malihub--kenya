@@ -279,7 +279,7 @@ export function PrivateSourcingWorkspace() {
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
           <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="font-display text-xl font-medium">Add supplier product</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Record the shop's product and your private purchase cost. This information is not shown to buyers.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Record the shop&apos;s product and your private purchase cost. This information is not shown to buyers.</p>
             <form onSubmit={createSupplierProduct} className="mt-4 space-y-3">
               <Field label="Product title"><input name="title" required className={inputClass} /></Field>
               <Field label="Description"><textarea name="description" className={inputClass + " min-h-20"} /></Field>

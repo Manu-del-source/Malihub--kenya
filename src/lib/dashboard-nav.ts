@@ -51,7 +51,10 @@ export function buildDashboardNav({
     { label: "Messages", href: "/messages" },
     { label: "Profile", href: "/account" },
   ];
-  if (isAdmin) account.push({ label: "Admin", href: ADMIN_DASHBOARD_PATH });
+  if (isAdmin) account.push(
+    { label: "Admin", href: ADMIN_DASHBOARD_PATH },
+    { label: "Private sourcing", href: "/admin/private-sourcing" },
+  );
 
   // Phone sub-navigation shown only inside /seller (the bottom bar stays at five tabs).
   const sellerArea = primary.filter((item) => item.href.startsWith(SELLER_DASHBOARD_PATH));

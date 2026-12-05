@@ -683,6 +683,7 @@ model Product {
   size           String?
   sizeSystem     String?          @map("size_system")
   availableSizes String?          @map("available_sizes")
+  packSize       String?          @map("pack_size")
   quantity       Int              @default(1)
   contactPreference ContactPreference @default(ANY) @map("contact_preference")
   county         String

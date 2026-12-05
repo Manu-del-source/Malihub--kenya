@@ -34,6 +34,7 @@ const ADMIN_SECTIONS = [
   { label: "Orders", href: "/admin/orders", icon: ShoppingCart },
   { label: "Revenue", href: "/admin/reports", icon: BarChart3 },
   { label: "Dropshipping", href: "/admin/dropshipping", icon: Boxes },
+  { label: "Private sourcing", href: "/admin/private-sourcing", icon: Store },
   { label: "Supplier enquiries", href: "/admin/supplier-enquiries", icon: Handshake },
   { label: "Categories", href: "/admin/categories", icon: FolderTree },
   { label: "Audit", href: "/admin/audit", icon: ScrollText },

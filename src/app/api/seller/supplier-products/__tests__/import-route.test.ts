@@ -413,8 +413,11 @@ describe("POST /api/seller/supplier-products/[id]/import — successful draft im
     assert.equal(created.county, "Nairobi");
     assert.equal(created.subCounty, "Westlands");
     assert.equal(created.quantity, 2);
-    assert.match(created.description, /Top Tier Suppliers KE/);
-    assert.match(created.description, /Verify product details/);
+    assert.match(created.description, /Availability is confirmed before fulfilment/);
+    assert.match(created.description, /Delivery estimates may vary/);
+    assert.doesNotMatch(created.description, /Top Tier Suppliers KE/);
+    assert.doesNotMatch(created.description, /secret-supplier@example.com/);
+    assert.doesNotMatch(created.description, /\\+254711223344/);
 
     // Verify no supplier cost or secrets leaked in response
     const rawResponse = JSON.stringify(json);

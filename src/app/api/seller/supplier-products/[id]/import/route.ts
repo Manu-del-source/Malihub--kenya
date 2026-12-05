@@ -133,8 +133,8 @@ export async function POST(
         title: source.title,
         slug: `${slugify(source.title)}-${randomUUID().slice(0, 8)}`,
         description: source.description?.trim()
-          ? `${source.description.trim()}\n\nSourced via MaliHub from ${source.supplier.name}. Verify product details and availability before publishing.`
-          : `Supplier-sourced product from ${source.supplier.name}. Verify product details and availability before publishing.`,
+          ? `${source.description.trim()}\n\nAvailability is confirmed before fulfilment. Delivery estimates may vary.`
+          : `Availability is confirmed before fulfilment. Delivery estimates may vary.` ,
         priceCents: parsed.data.priceCents,
         isNegotiable: false,
         condition: "NEW",

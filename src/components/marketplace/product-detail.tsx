@@ -52,6 +52,7 @@ export async function ProductDetail({
     product.brand ? ["Brand", product.brand] : null,
     product.size ? ["Size", product.size] : null,
     product.availableSizes ? ["Available sizes", product.availableSizes] : null,
+    product.packSize ? ["Pack size", product.packSize] : null,
     product.condition ? ["Condition", CONDITION_LABEL[product.condition] ?? product.condition] : null,
     product.county ? ["Location", product.subCounty ? `${product.subCounty}, ${product.county}` : product.county] : null,
   ].filter((item): item is string[] => item !== null);
@@ -163,6 +164,7 @@ export async function ProductDetail({
             {product.condition && <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Condition</dt><dd className="text-right font-medium text-foreground">{CONDITION_LABEL[product.condition] ?? product.condition}</dd></div>}
             {product.size && <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Size</dt><dd className="text-right font-medium text-foreground">{product.size}{product.sizeSystem ? ` (${product.sizeSystem === "CLOTHING" ? "Clothing" : product.sizeSystem})` : ""}</dd></div>}
             {product.availableSizes && <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Available sizes</dt><dd className="text-right font-medium text-foreground">{product.availableSizes}</dd></div>}
+            {product.packSize && <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Pack size / unit</dt><dd className="text-right font-medium text-foreground">{product.packSize}</dd></div>}
             <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Location</dt><dd className="text-right font-medium text-foreground">{product.subCounty ? `${product.subCounty}, ` : ""}{product.county}</dd></div>
           </dl>
         </details>

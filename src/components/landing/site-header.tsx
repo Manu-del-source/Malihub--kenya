@@ -51,7 +51,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
               {categoriesOpen && (
                 <>
                   <button type="button" aria-label="Close category menu" onClick={() => setCategoriesOpen(false)} className="fixed inset-0 z-40 cursor-default" />
-                  <section id="desktop-category-menu" aria-label="Browse MaliHub categories" className="absolute left-1/2 top-[calc(100%+18px)] z-50 w-[min(92vw,880px)] -translate-x-1/2 rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl sm:p-6">
+                  <section id="desktop-category-menu" aria-label="Browse MaliHub categories" className="glass absolute left-1/2 top-[calc(100%+18px)] z-50 w-[min(92vw,880px)] -translate-x-1/2 rounded-2xl p-5 text-card-foreground sm:p-6">
                     <div className="mb-5 flex items-center justify-between gap-4 border-b border-border pb-4">
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">Browse MaliHub</p>
@@ -64,7 +64,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
                       {DEFAULT_CATEGORIES.map((category) => {
                         const Icon = CATEGORY_ICONS[category.iconName] ?? Package;
                         return (
-                          <Link key={category.slug} href={`/categories/${category.slug}`} onClick={() => setCategoriesOpen(false)} className="group flex min-h-[104px] flex-col items-start justify-between rounded-xl border border-border/80 bg-background/60 p-3 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <Link key={category.slug} href={`/categories/${category.slug}`} onClick={() => setCategoriesOpen(false)} className="glass-sm group flex min-h-[104px] flex-col items-start justify-between rounded-xl p-3 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                               <Icon className="h-[18px] w-[18px]" aria-hidden />
                             </span>
@@ -118,7 +118,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
             className="px-4 pt-2 xl:hidden"
           >
             <div className="site-header-surface mx-auto flex max-w-7xl flex-col gap-1 rounded-2xl p-3">
-              <div className="rounded-xl border border-border/80">
+              <div className="glass-sm rounded-xl">
                 <button type="button" onClick={() => setMobileCategoriesOpen((value) => !value)} aria-expanded={mobileCategoriesOpen} aria-controls="mobile-category-list" className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-primary/10">
                   Shop by category
                   <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${mobileCategoriesOpen ? "rotate-180" : ""}`} aria-hidden />

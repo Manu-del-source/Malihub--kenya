@@ -109,54 +109,47 @@ export async function POST(
       );
     }
 
-    const product = await prisma.product.create({
-      data: {
-        ownerId: guard.actor.id,
-        sellerId: seller.id,
-        categoryId: category.id,
-        supplierProductId: source.id,
-        title: source.title,
-        slug: `${slugify(source.title)}-${randomUUID().slice(0, 8)}`,
-        description: source.description?.trim()
-          ? `${source.description.trim()}\n\nAvailability is confirmed before fulfilment. Delivery estimates may vary.`
-          : "Availability is confirmed before fulfilment. Delivery estimates may vary.",
-        priceCents: parsed.data.priceCents,
-        isNegotiable: false,
-        condition: "NEW",
-        quantity: parsed.data.quantity,
-        contactPreference: "ANY",
-        county: parsed.data.county,
-        subCounty: parsed.data.town,
-        status: "DRAFT",
-        publishedAt: null,
-      },
-      select: { id: true, title: true, slug: true, status: true, priceCents: true, createdAt: true },
-    });
-
-    let pricing: {
-      estimatedGrossProfitCents: number;
-      marginBps: number;
-      isEstimate: boolean;
-      warnings: string[];
-    } | null = null;
-    try {
-      const breakdown = await storeSupplierListingCost(prisma, {
-        productId: product.id,
+    const { product, breakdown } = await prisma.$transaction(async (tx) => {
+      const createdProduct = await tx.product.create({
+        data: {
+          ownerId: guard.actor.id,
+          sellerId: seller.id,
+          categoryId: category.id,
+          supplierProductId: source.id,
+          title: source.title,
+          slug: `${slugify(source.title)}-${randomUUID().slice(0, 8)}`,
+          description: source.description?.trim()
+            ? `${source.description.trim()}\\n\\nAvailability is confirmed before fulfilment. Delivery estimates may vary.`
+            : "Availability is confirmed before fulfilment. Delivery estimates may vary.",
+          priceCents: parsed.data.priceCents,
+          isNegotiable: false,
+          condition: "NEW",
+          quantity: parsed.data.quantity,
+          contactPreference: "ANY",
+          county: parsed.data.county,
+          subCounty: parsed.data.town,
+          status: "DRAFT",
+          publishedAt: null,
+        },
+        select: { id: true, title: true, slug: true, status: true, priceCents: true, createdAt: true },
+      });
+      const pricingBreakdown = await storeSupplierListingCost(tx, {
+        productId: createdProduct.id,
         supplierProductId: source.id,
         sellerId: seller.id,
         categoryId: category.id,
         retailPriceCents: parsed.data.priceCents,
         sellerFulfilmentCostCents: parsed.data.sellerFulfilmentCostCents,
       });
-      pricing = {
-        estimatedGrossProfitCents: breakdown.estimatedGrossProfitCents,
-        marginBps: breakdown.marginBps,
-        isEstimate: breakdown.isEstimate,
-        warnings: breakdown.warnings,
-      };
-    } catch (error) {
-      logSafeError("Private supplier listing cost snapshot failed", error);
-    }
+      return { product: createdProduct, breakdown: pricingBreakdown };
+    });
+
+    const pricing = {
+      estimatedGrossProfitCents: breakdown.estimatedGrossProfitCents,
+      marginBps: breakdown.marginBps,
+      isEstimate: breakdown.isEstimate,
+      warnings: breakdown.warnings,
+    };
 
     await logAuditEvent({
       action: "listing.created",

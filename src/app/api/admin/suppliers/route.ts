@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
         submittedAt: new Date(),
         statusChangedAt: new Date(),
       },
-      select: { id: true, name: true, slug: true, status: true, createdAt: true },
+      select: { id: true, name: true, slug: true, status: true, isPrivate: true, createdAt: true },
     });
     await logAuditEvent({
       action: "supplier.created",

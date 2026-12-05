@@ -154,10 +154,14 @@ export function ListingForm({
         <FormField id="brand" label="Brand (optional)" error={errors.brand?.message}>
           <Input id="brand" placeholder="e.g. Samsung, Nike, Sony" {...register("brand")} />
         </FormField>
-        <FormField id="quantity" label="Quantity" error={errors.quantity?.message}>
+        <FormField id="quantity" label="Available stock (sets / units)" error={errors.quantity?.message}>
           <Input id="quantity" type="number" min={1} {...register("quantity")} />
         </FormField>
       </div>
+
+      <FormField id="packSize" label="Pack size / unit (optional)" error={errors.packSize?.message}>
+        <Input id="packSize" placeholder="e.g. 6 pieces per set, 500 ml, 2 kg" {...register("packSize")} />
+      </FormField>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField id="priceCents" label="Price (KSh)" error={errors.priceCents?.message}>
@@ -268,8 +272,8 @@ export function ListingForm({
           </select>
         </FormField>
 
-        <FormField id="town" label="Town / area" error={errors.town?.message}>
-          <Input id="town" placeholder="e.g. Kilimani, CBD" invalid={!!errors.town} {...register("town")} />
+        <FormField id="town" label="Town / area (optional)" error={errors.town?.message}>
+          <Input id="town" placeholder="e.g. Kilimani, CBD (optional)" invalid={!!errors.town} {...register("town")} />
         </FormField>
       </div>
 

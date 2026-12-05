@@ -41,6 +41,8 @@ function NavIcon({ label }: { label: string }) {
       return <UserRound className={className} aria-hidden />;
     case "Admin":
       return <ShieldCheck className={className} aria-hidden />;
+    case "Private sourcing":
+      return <Boxes className={className} aria-hidden />;
     default:
       return null;
   }

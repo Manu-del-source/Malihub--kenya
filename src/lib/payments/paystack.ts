@@ -81,7 +81,7 @@ type ApiEnvelope<T> = { status: boolean; message?: string; data?: T };
 /** Provider status strings are untrusted; never interpolate arbitrary text
  * into logs, audit records, or buyer-visible errors. */
 export function safePaystackStatus(value: string): string {
-  return ["success", "failed", "abandoned", "pending", "default"].includes(value)
+  return ["success", "failed", "abandoned", "pending", "default", "ongoing", "processing", "queued", "pay_offline"].includes(value)
     ? value
     : "unrecognized";
 }
@@ -132,8 +132,20 @@ export type PaystackClient = {
     amountSubunits: number;
     reference: string;
     metadata?: Record<string, unknown>;
+    cardOnly?: boolean;
   }): Promise<PaystackInitializeResult>;
   verifyTransaction(reference: string): Promise<PaystackVerifiedTransaction>;
+};
+
+type PaystackCollectionClient = PaystackClient & {
+  chargeMobileMoney(input: {
+    email: string;
+    amountSubunits: number;
+    reference: string;
+    phone: string;
+    provider: "mpesa" | "atl";
+    metadata?: Record<string, unknown>;
+  }): Promise<{ reference: string; status: string }>;
 };
 
 /**
@@ -155,7 +167,7 @@ export type PaystackWebhookData = {
   [key: string]: unknown;
 };
 
-export function createPaystackClient(config: PaystackConfig): PaystackClient {
+export function createPaystackClient(config: PaystackConfig): PaystackCollectionClient {
   async function request<T>(path: string, init: RequestInit): Promise<T> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
@@ -206,7 +218,7 @@ export function createPaystackClient(config: PaystackConfig): PaystackClient {
           reference: input.reference,
           callback_url: config.callbackUrl,
           // Let hosted checkout offer the KES channels enabled on the merchant account.
-          channels: ["card", "mobile_money"],
+          channels: input.cardOnly ? ["card"] : ["card", "mobile_money"],
           ...(input.metadata ? { metadata: input.metadata } : {}),
         }),
       });
@@ -222,6 +234,29 @@ export function createPaystackClient(config: PaystackConfig): PaystackClient {
       if (!isPaystackAccessCode(data.access_code) || !isPaystackReference(data.reference)) {
         throw new PaystackClientError("Paystack response is missing transaction identifiers.", "invalid_response");
       }
+      return data;
+    },
+
+    async chargeMobileMoney(input) {
+      if (!Number.isSafeInteger(input.amountSubunits) || input.amountSubunits <= 0 ||
+          !isPaystackReference(input.reference) || !/^\+254[17]\d{8}$/.test(input.phone)) {
+        throw new PaystackClientError("Invalid mobile money transaction.", "invalid_response");
+      }
+      const data = await request<{ reference: string; status: string }>("/charge", {
+        method: "POST",
+        body: JSON.stringify({
+          email: input.email,
+          amount: input.amountSubunits,
+          currency: "KES",
+          reference: input.reference,
+          mobile_money: { phone: input.phone, provider: input.provider },
+          ...(input.metadata ? { metadata: input.metadata } : {}),
+        }),
+      });
+      if (data.reference !== input.reference || typeof data.status !== "string") {
+        throw new PaystackClientError("Paystack returned invalid charge details.", "invalid_response");
+      }
+      // An immediate success response is still not settlement proof.
       return data;
     },
 

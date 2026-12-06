@@ -21,11 +21,9 @@ import {
   createCheckoutOrders,
   createSerializedTask,
   PAYMENT_METHODS,
-  initiatePaystackCheckout,
-  fetchPaymentStatus,
   type CheckoutOrder,
 } from "@/lib/payments/checkout-client";
-import { resumePaystackTransaction } from "@/lib/payments/paystack-popup";
+import type { PaystackPhase } from "@/hooks/use-paystack-payment";
 import { PaystackPaySection } from "@/components/shell/buyer/paystack-pay-section";
 import { formatKes } from "@/utils";
 
@@ -38,14 +36,13 @@ import { formatKes } from "@/utils";
  *            one per seller — and reserves stock. Nothing is created before
  *            this click, so merely visiting checkout reserves nothing.
  *  paying  → the created order(s) are shown with the real amounts from the
- *            response; the first one opens Paystack's hosted checkout inside
- *            the click (a user gesture, so the popup is not blocked), and
- *            each order is then payable from its own Paystack section.
+ *            response; each order is payable in sequence from its own payment section.
+ *            No payment prompt is sent before the buyer chooses a method.
  *
  * ─── What the browser never sends ───────────────────────────────────────────
  * No prices, subtotal, total, seller or buyer id, amount, currency or
  * provider setting. The order call sends a saved delivery address id only; the
- * initialization call sends `{ orderId }`. Everything else is server-derived.
+ * initialization call sends the order id, chosen channel and wallet phone if needed. Everything else is server-derived.
  *
  * ─── Duplicate safety ───────────────────────────────────────────────────────
  * The CTA is disabled while working, the created orders live in component
@@ -72,7 +69,7 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
   const [orders, setOrders] = useState<CheckoutOrder[]>([]);
 
   const [error, setError] = useState<string | null>(null);
-  const [paystackReady, setPaystackReady] = useState(false);
+  const [phases, setPhases] = useState<Record<string, PaystackPhase>>({});
 
   // Keep one in-flight order-creation request for the current delivery details.
   // The server independently claims the cart transactionally against duplicate requests.
@@ -89,6 +86,7 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
   const deliveryQuote = deliveryQuotes[selectedAddressId];
   const checkoutTotalCents = summary.subtotalCents + (deliveryQuote?.feeCents ?? 0);
   const blockedByStock = summary.unavailableCount > 0;
+  const nextOrderId = orders.find((order) => phases[order.id] !== "succeeded")?.id;
 
   async function handlePay() {
     if (stage !== "review") return;
@@ -117,45 +115,8 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
       return;
     }
 
-    // Open the hosted checkout for the first order right away — inside this
-    // click, so the browser treats the popup as user-initiated. The remaining
-    // orders (if any) are paid one at a time from their sections below.
-    const first = result.data[0]!;
-    const payment = await initiatePaystackCheckout(first.id);
-    if (!payment.ok) {
-      setError(payment.message);
-      setStage("paying");
-      return;
-    }
-
-    const opened = resumePaystackTransaction(payment.data.accessCode, {
-      onSuccess: async () => {
-        // The browser callback is not proof of payment. Ask MaliHub's server
-        // to verify the transaction before navigating to the order page.
-        const verified = await fetchPaymentStatus(first.id, { verify: true });
-        if (verified.ok && verified.data.order.status === "PAID") {
-          window.location.assign(`/buyer/orders/${first.id}`);
-          return;
-        }
-        setError(
-          "Paystack returned from checkout, but MaliHub has not confirmed payment yet. Use Check status or pay again below."
-        );
-        setStage("paying");
-      },
-      onCancel: () => {
-        setError("Checkout was closed before payment was confirmed. You can continue from this page.");
-        setStage("paying");
-      },
-      onError: () => {
-        setError(
-          "Paystack checkout could not load. Your order is still unpaid; please try again or check Your orders first."
-        );
-        setStage("paying");
-      },
-    });
-    if (!opened) {
-      setError("Secure checkout is still loading. Please try again in a moment.");
-    }
+    // Creation never sends a payment prompt. The buyer explicitly chooses
+    // a method and confirms the authoritative total in the payment section.
     setStage("paying");
   }
 
@@ -164,8 +125,45 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
       <Script
         src="https://js.paystack.co/v2/inline.js"
         strategy="afterInteractive"
-        onReady={() => setPaystackReady(true)}
       />
+      {stage === "paying" ? (
+        <div className="mx-auto w-full max-w-lg space-y-4">
+          {error && <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">{error}</p>}
+          {orders.length > 1 && (
+            <p className="text-sm text-muted-foreground">Each seller order is paid separately. Total for all orders: {formatKes(orders.reduce((sum, order) => sum + order.totalCents, 0))}.</p>
+          )}
+            <section className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-medium">
+                  {orders.length === 1 ? "Complete your payment" : "Complete your payments"}
+                </h2>
+                {orders.length > 1 && <Badge variant="default">{orders.length} orders</Badge>}
+              </div>
+
+              {orders.map((order) => (
+                <PaystackPaySection
+                  key={order.id}
+                  disabled={order.id !== nextOrderId}
+                  disabledReason={order.id !== nextOrderId ? "Complete the previous order first." : undefined}
+                  onPhaseChange={(phase) => setPhases((previous) => ({ ...previous, [order.id]: phase }))}
+                  order={{
+                    id: order.id,
+                    orderNumber: order.orderNumber,
+                    totalCents: order.totalCents,
+                    sellerName:
+                      orders.length > 1
+                        ? summary.groups.find((group) => group.sellerId === order.sellerId)
+                            ?.sellerName
+                        : undefined,
+                  }}
+                />
+              ))}
+            </section>
+          <Link href="/buyer/orders" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+            <ShoppingCart className="h-4 w-4" aria-hidden /> Your orders
+          </Link>
+        </div>
+      ) : (
       <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:flex-row lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-6">
           {/* ── Delivery address ─────────────────────────────────────────── */}
@@ -192,6 +190,7 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
                     Choose saved address
                     <select
                       value={selectedAddressId}
+                      disabled={stage !== "review"}
                       onChange={(event) => setSelectedAddressId(event.target.value)}
                       className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
                     >
@@ -311,33 +310,6 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
             )}
           </section>
 
-          {/* ── Created orders (paying stage) ──────────────────────────────── */}
-          {stage === "paying" && (
-            <section className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-lg font-medium">
-                  {orders.length === 1 ? "Complete your payment" : "Complete your payments"}
-                </h2>
-                {orders.length > 1 && <Badge variant="default">{orders.length} orders</Badge>}
-              </div>
-
-              {orders.map((order) => (
-                <PaystackPaySection
-                  key={order.id}
-                  order={{
-                    id: order.id,
-                    orderNumber: order.orderNumber,
-                    totalCents: order.totalCents,
-                    sellerName:
-                      orders.length > 1
-                        ? summary.groups.find((group) => group.sellerId === order.sellerId)
-                            ?.sellerName
-                        : undefined,
-                  }}
-                />
-              ))}
-            </section>
-          )}
         </div>
 
         {/* ── Payment method + action ──────────────────────────────────────── */}
@@ -383,36 +355,17 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
                   </label>
                 );
               })}
-              <p className="text-xs text-muted-foreground">
-                More payment methods will appear here as they become available.
-              </p>
-            </div>
 
-            {stage === "paying" && orders.length > 0 && (
-              <dl className="mt-5 space-y-1 text-sm">
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">Orders created</dt>
-                  <dd className="font-mono tabular-nums">{orders.length}</dd>
-                </div>
-                <div className="flex items-center justify-between font-medium">
-                  <dt>Total to pay</dt>
-                  <dd className="font-mono tabular-nums text-primary-400">
-                    {formatKes(orders.reduce((sum, order) => sum + order.totalCents, 0))}
-                  </dd>
-                </div>
-              </dl>
-            )}
+            </div>
 
             {stage === "review" && (
               <Button
                 type="button"
                 className="mt-5 w-full"
                 onClick={() => void handlePay()} data-analytics-event="checkout_started"
-                disabled={blockedByStock || summary.totalCents <= 0 || !paystackReady || !selectedAddressId || !deliveryQuote}
+                disabled={blockedByStock || summary.totalCents <= 0 || !selectedAddressId || !deliveryQuote}
               >
-                {paystackReady
-                  ? `Pay securely · ${formatKes(checkoutTotalCents)}`
-                  : "Loading secure checkout…"}
+                {`Continue to payment · ${formatKes(checkoutTotalCents)}`}
               </Button>
             )}
 
@@ -437,7 +390,7 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
               <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span>
-                  You will complete payment on Paystack’s secure hosted checkout. MaliHub never
+                  Choose M-Pesa, Airtel Money or card on the next screen. MaliHub never
                   receives your card details or payment PIN.
                 </span>
               </p>
@@ -453,18 +406,10 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
               </Link>
             )}
 
-            {stage === "paying" && (
-              <Link
-                href="/buyer/orders"
-                className="mt-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <ShoppingCart className="h-3.5 w-3.5" aria-hidden />
-                Your orders
-              </Link>
-            )}
           </div>
         </aside>
       </div>
+      )}
     </>
   );
 }

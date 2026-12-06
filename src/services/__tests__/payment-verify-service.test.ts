@@ -214,7 +214,7 @@ describe("provider scope", () => {
 
 describe("non-success provider answers", () => {
   it("pending/default leave the attempt waiting", async () => {
-    for (const raw of ["pending", "default"]) {
+    for (const raw of ["pending", "default", "processing", "queued", "ongoing", "pay_offline"]) {
       const { product } = seedListing();
       const order = await placeOrder(BUYER_A, product.id);
       const payment = seedAttempt(order.id, `MH-${order.id.slice(0, 8)}`, order.totalCents);
@@ -228,6 +228,31 @@ describe("non-success provider answers", () => {
       assert.equal(store.tables.payments.get(payment.id)!.status, "PROCESSING");
       assert.equal(store.tables.orders.get(order.id)!.status, "PENDING");
     }
+  });
+
+  it("protects a newly sent wallet prompt for its full approval window", async () => {
+    const { product } = seedListing();
+    const order = await placeOrder(BUYER_A, product.id);
+    const payment = seedAttempt(order.id, "MH-WALLET", order.totalCents, "PROCESSING", {
+      metadata: { paystack: { flow: "wallet" } }, createdAt: new Date(),
+    });
+    const { client, calls } = stubClient({
+      ok: { status: "abandoned", reference: payment.customerReference, amount: AMOUNT, currency: "KES" },
+    });
+    assert.deepEqual(await service.verifyPaystackPaymentStatus(db(), { paymentId: payment.id, client, env: ENV }), { outcome: "still_pending" });
+    assert.deepEqual(calls, []);
+    assert.equal(store.tables.payments.get(payment.id)!.status, "PROCESSING");
+  });
+
+  it("does not treat an unrecognized provider status as a definitive failure", async () => {
+    const { product } = seedListing();
+    const order = await placeOrder(BUYER_A, product.id);
+    const payment = seedAttempt(order.id, "MH-UNKNOWN", order.totalCents);
+    const { client } = stubClient({
+      ok: { status: "new_pending_state", reference: payment.customerReference, amount: AMOUNT, currency: "KES" },
+    });
+    assert.deepEqual(await service.verifyPaystackPaymentStatus(db(), { paymentId: payment.id, client, env: ENV }), { outcome: "unknown_status", rawStatus: "unrecognized" });
+    assert.equal(store.tables.payments.get(payment.id)!.status, "PROCESSING");
   });
 
   it("a provider failure marks the attempt FAILED through the shared claim, leaves the order payable, and notifies", async () => {

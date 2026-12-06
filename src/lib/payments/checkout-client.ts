@@ -11,11 +11,11 @@ import type {
  * Exactly what the existing route handlers accept and nothing else:
  *
  *   POST /api/orders                        → saved delivery address id
- *   POST /api/payments/paystack/initialize  → `{ orderId }`
+ *   POST /api/payments/paystack/initialize  → order id, supported channel, wallet phone
  *   GET  /api/payments/paystack/verify      → `?orderId=…`
  *   POST /api/payments/paystack/verify      → `{ orderId }`
  *
- * Amounts, prices, seller ids, buyer ids, provider/channel/callback details
+ * Amounts, prices, seller ids, buyer ids, provider/callback details
  * and payment statuses are never sent — the server derives every one of them
  * from the order row, the session and server configuration, so there is
  * nothing here to tamper with. This module cannot move money by itself: it
@@ -40,7 +40,7 @@ export const PAYMENT_STATUS_ENDPOINT = "/api/payments/paystack/verify";
 
 /** How often the waiting screen asks the server, and for how long. */
 export const PAYMENT_POLL_INTERVAL_MS = 6_000;
-export const PAYMENT_POLL_WINDOW_MS = 120_000;
+export const PAYMENT_POLL_WINDOW_MS = 210_000;
 
 /**
  * The payment methods the checkout may offer.
@@ -68,7 +68,7 @@ export const PAYMENT_METHODS: readonly PaymentMethodOption[] = [
   {
     id: "paystack",
     label: "Paystack",
-    description: "Pay securely by M-Pesa or debit/credit card through Paystack hosted checkout.",
+    description: "Pay securely with M-Pesa, Airtel Money or debit/credit card.",
     provider: "PAYSTACK",
     method: null,
     enabled: true,
@@ -91,7 +91,11 @@ export type CheckoutOrder = {
 };
 
 /** Paystack InlineJS transaction details returned by the server. */
-export type PaystackCheckoutResult = { accessCode: string; reference: string; reused: boolean };
+export type PaystackCheckoutResult =
+  | { mode?: "hosted"; accessCode: string; reference: string; reused: boolean }
+  | { mode: "wallet"; reference: string; reused: boolean };
+
+export type PaystackChoice = { channel: "card" } | { channel: "mpesa" | "airtel"; phone: string };
 
 export type ApiFailure = {
   ok: false;
@@ -200,13 +204,13 @@ export async function createCheckoutOrders(delivery: {
  * confirm. The secret key stays on the server; the browser receives only an
  * access code it hands to Paystack's hosted checkout.
  */
-export async function initiatePaystackCheckout(orderId: string): Promise<ApiResult<PaystackCheckoutResult>> {
+export async function initiatePaystackCheckout(orderId: string, choice?: PaystackChoice): Promise<ApiResult<PaystackCheckoutResult>> {
   let response: Response;
   try {
     response = await fetch(PAYSTACK_INITIALIZE_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId }),
+      body: JSON.stringify({ orderId, ...choice }),
     });
   } catch {
     return { ok: false, status: 0, message: "We couldn't reach the server. Please try again." };
@@ -216,7 +220,10 @@ export async function initiatePaystackCheckout(orderId: string): Promise<ApiResu
     return failureFrom(response, body, "We couldn't start Paystack checkout. Please try again.");
   }
   const data = body.data as PaystackCheckoutResult | undefined;
-  if (!data?.accessCode || typeof data.accessCode !== "string" || !data.reference) {
+  if (data?.mode === "wallet" && typeof data.reference === "string" && data.reference) {
+    return { ok: true, data };
+  }
+  if (!data || data.mode === "wallet" || typeof data.accessCode !== "string" || !data.accessCode || !data.reference) {
     return { ok: false, status: response.status, message: "Paystack returned invalid checkout details." };
   }
   return { ok: true, data };

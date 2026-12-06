@@ -91,23 +91,23 @@ describe("checkout UI — payment states and copy", () => {
   it("never presents an opened Paystack checkout as success", () => {
     const source = read(PAY_SECTION);
     assert.match(source, /Awaiting payment/, "the waiting state is named explicitly");
-    assert.match(source, /Complete your payment in the secure Paystack window using M-Pesa or a debit\/credit card/);
+    assert.match(source, /Complete your payment on your phone or in the secure Paystack window/);
     assert.match(source, /Payment successful/, "success copy exists for the confirmed state");
     assert.match(source, /Payment was not completed/, "failure copy exists for the failed state");
-    assert.match(source, /M-Pesa or a debit\/credit card/, "both supported Paystack payment channels are explained");
+    for (const method of ["M-Pesa", "Airtel Money", "Card"]) assert.ok(source.includes(method));
     assert.match(source, /This page updates\s+automatically/, "the buyer is told the server confirms");
   });
 
   it("gates the checkout CTA on server data and blocks an unavailable cart", () => {
     const source = read(CHECKOUT_VIEW);
-    assert.match(source, /Pay securely · \$\{formatKes\(checkoutTotalCents\)\}/, "the CTA includes the accepted delivery estimate");
+    assert.match(source, /Continue to payment · \$\{formatKes\(checkoutTotalCents\)\}/, "the CTA includes the accepted delivery estimate");
     assert.match(source, /const checkoutTotalCents = summary\.subtotalCents/);
     assert.match(source, /blockedByStock/, "unavailable items must block payment");
     assert.match(source, /PAYMENT_METHODS\.map/, "payment methods render from the extensible list");
     assert.match(source, /createSerializedTask\(/, "creation is single-flighted");
     assert.match(source, /createCheckoutOrders/, "creation invokes createCheckoutOrders");
     assert.match(
-      source,
+      read("src/hooks/use-paystack-payment.ts"),
       /resumePaystackTransaction/,
       "the popup opens with the server-issued access code, not a browser-built charge"
     );

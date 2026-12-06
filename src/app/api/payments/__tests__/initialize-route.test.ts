@@ -8,7 +8,7 @@ const FAKE_SECRET = "sk_test_syntheticsecret123456789";
 const FAKE_PRIVATE = "synthetic-private-provider-metadata";
 let session: { id: string; email: string } | null = null;
 let orderError: Error | null = null;
-let existing: { customerReference: string; metadata: unknown } | null = null;
+let existing: { customerReference: string; metadata: unknown; status?: string } | null = null;
 let createData: Record<string, unknown> | null = null;
 let providerBody: Record<string, unknown> | null = null;
 let providerReject = false;
@@ -70,8 +70,11 @@ beforeEach(() => {
   providerReject = false;
   providerBadUrl = false;
   providerAccessCode = "synthetic_access_code";
-  globalThis.fetch = (async (_url, init) => {
+  globalThis.fetch = (async (url, init) => {
     providerBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    if (String(url).endsWith("/charge") && !providerReject) {
+      return Response.json({ status: true, data: { reference: providerBody.reference, status: "pay_offline", payer: FAKE_PRIVATE } });
+    }
     return new Response(JSON.stringify(providerReject
       ? { status: false, message: FAKE_PRIVATE }
       : {
@@ -108,6 +111,47 @@ describe("Paystack initialization boundary", () => {
     assert.equal(payload.data.reused, false);
     assert.equal(JSON.stringify(payload).includes(FAKE_SECRET), false);
     assert.equal(JSON.stringify(payload).includes(FAKE_PRIVATE), false);
+  });
+
+  it("starts M-Pesa and Airtel wallet prompts with a reserved reference and server amount", async () => {
+    for (const [channel, provider] of [["mpesa", "mpesa"], ["airtel", "atl"]]) {
+      const response = await route.POST(request({ orderId: ORDER_ID, channel, phone: "0712345678", amount: 1 }));
+      assert.equal(response.status, 200);
+      const payload = await response.json();
+      assert.equal(payload.data.mode, "wallet");
+      assert.equal(payload.data.reused, false);
+      assert.equal(providerBody?.amount, 245000);
+      assert.deepEqual(providerBody?.mobile_money, { phone: "+254712345678", provider });
+      assert.equal(providerBody?.reference, createData?.customerReference);
+      assert.equal(JSON.stringify(createData).includes("0712345678"), false);
+      assert.equal(JSON.stringify(payload).includes(FAKE_PRIVATE), false);
+    }
+  });
+
+  it("reuses an active wallet payment even when the buyer selects a different channel", async () => {
+    existing = { customerReference: "MH-EXISTING", metadata: { paystack: { flow: "wallet", initialization: "unknown" } } };
+    const response = await route.POST(request({ orderId: ORDER_ID, channel: "card" }));
+    assert.deepEqual((await response.json()).data, { mode: "wallet", reference: "MH-EXISTING", reused: true });
+    assert.equal(providerBody, null);
+    assert.equal(createData, null);
+  });
+
+  it("does not collect again if payment succeeded before the order transition", async () => {
+    existing = { customerReference: "MH-SETTLED", metadata: {}, status: "SUCCESS" };
+    const response = await route.POST(request({ orderId: ORDER_ID, channel: "mpesa", phone: "0712345678" }));
+    assert.equal(response.status, 409);
+    assert.equal(providerBody, null);
+    assert.equal(createData, null);
+  });
+
+  it("uses card-only hosted checkout and rejects invalid wallet numbers", async () => {
+    assert.equal((await route.POST(request({ orderId: ORDER_ID, channel: "mpesa", phone: "123" }))).status, 400);
+    assert.equal((await route.POST(request({ orderId: ORDER_ID, channel: "airtel" }))).status, 400);
+    assert.equal(providerBody, null);
+    const response = await route.POST(request({ orderId: ORDER_ID, channel: "card" }));
+    assert.equal(response.status, 200);
+    assert.deepEqual((providerBody as Record<string, unknown> | null)?.channels, ["card"]);
+    assert.equal("mobile_money" in providerBody!, false);
   });
 
   it("rejects unauthenticated, cross-origin and foreign-order attempts", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,6 +9,7 @@ import {
   Lock,
   RefreshCw,
   CreditCard,
+  Smartphone,
   TriangleAlert,
   XCircle,
 } from "lucide-react";
@@ -66,6 +67,9 @@ export function PaystackPaySection({
   onSnapshot,
 }: PaystackPaySectionProps) {
   const router = useRouter();
+  const [channel, setChannel] = useState<"mpesa" | "airtel" | "card">("mpesa");
+  const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const payment = usePaystackPayment({ order, initialSnapshot, onPhaseChange, onSnapshot });
 
   const refreshedRef = useRef(false);
@@ -83,17 +87,21 @@ export function PaystackPaySection({
     payment.phase === "initiating" || payment.phase === "awaiting" || payment.phase === "succeeded";
 
   function handleSubmit() {
-    if (payment.phase === "failed" || payment.phase === "timed_out") {
-      void payment.retry();
+    if (disabled || payment.isBusy || payLocked) return;
+    const number = phone.trim();
+    if (channel !== "card" && !/^(?:\+?254|0)?[17]\d{8}$/.test(number)) {
+      setPhoneError("Enter a valid Kenyan mobile number, e.g. 0712345678.");
       return;
     }
-    void payment.pay();
+    setPhoneError(null);
+    void payment.pay(channel === "card" ? { channel } : { channel, phone: number });
+    setPhone("");
   }
 
   const buttonLabel = (() => {
-    if (payment.phase === "initiating") return "Opening Paystack…";
+    if (payment.phase === "initiating") return "Starting payment…";
     if (payment.phase === "awaiting") return "Waiting for Paystack…";
-    if (payment.phase === "failed" || payment.phase === "timed_out") return "Try Paystack again";
+    if (payment.phase === "failed" || payment.phase === "timed_out") return "Continue payment";
     return `Pay ${formatKes(amountCents)} securely`;
   })();
 
@@ -114,7 +122,7 @@ export function PaystackPaySection({
 
       <p className="mt-1 text-xs text-muted-foreground">
         Order <span className="font-mono">{order.orderNumber}</span>
-        {order.sellerName ? ` · ${order.sellerName}` : ""} · {PAYSTACK.label} secure checkout · Choose M-Pesa or card in Paystack checkout
+        {order.sellerName ? ` · ${order.sellerName}` : ""} · Powered by {PAYSTACK.label}
       </p>
 
       {payment.phase === "succeeded" ? (
@@ -163,7 +171,7 @@ export function PaystackPaySection({
                 Awaiting payment
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Complete your payment in the secure Paystack window using M-Pesa or a debit/credit card. This page updates
+                {payment.message ?? "Complete your payment on your phone or in the secure Paystack window."} This page updates
                 automatically once Paystack confirms.
               </p>
               {reference && (
@@ -193,7 +201,7 @@ export function PaystackPaySection({
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {payment.message ??
-                  "You can try again — this uses the same order, so you will not be charged twice for one payment."}
+                  "Check payment status before trying again."}
               </p>
               {reference && (
                 <p className="mt-2 text-xs text-muted-foreground">
@@ -209,6 +217,40 @@ export function PaystackPaySection({
             </div>
           )}
 
+          {!payLocked && (
+            <fieldset className="mt-5 space-y-3" disabled={disabled || payment.isBusy}>
+              <legend className="text-sm font-semibold">Choose payment method</legend>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">{formatKes(amountCents)}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  ["mpesa", "M-Pesa"],
+                  ["airtel", "Airtel Money"],
+                  ["card", "Card"],
+                ] as const).map(([value, label]) => (
+                  <label key={value} className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center text-xs font-medium focus-within:ring-2 focus-within:ring-primary ${channel === value ? "border-primary bg-primary/10" : "border-border"}`}>
+                    <input type="radio" name={`channel-${order.id}`} value={value} checked={channel === value}
+                      onChange={() => { setChannel(value); setPhoneError(null); }} className="sr-only" />
+                    {value === "card" ? <CreditCard className="h-5 w-5" aria-hidden /> : <Smartphone className="h-5 w-5" aria-hidden />}
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {channel !== "card" ? (
+                <div>
+                  <label htmlFor={`wallet-phone-${order.id}`} className="text-sm font-medium">Mobile money number</label>
+                  <input id={`wallet-phone-${order.id}`} type="tel" inputMode="tel" autoComplete="tel"
+                    placeholder="0712 345 678" maxLength={14} value={phone}
+                    onChange={(event) => { setPhone(event.target.value.replace(/\s/g, "")); setPhoneError(null); }}
+                    aria-invalid={!!phoneError}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground" />
+                  {phoneError && <p role="alert" className="mt-1 text-xs text-destructive">{phoneError}</p>}
+                  <p className="mt-2 text-xs text-muted-foreground">A payment request will be sent to this phone. Approve it using your wallet PIN.</p>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">Continue to Paystack to enter your debit or credit card details securely.</p>
+              )}
+            </fieldset>
+          )}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <Button
               type="button"
@@ -221,7 +263,7 @@ export function PaystackPaySection({
               ) : null}
               {buttonLabel}
             </Button>
-            {(payment.phase === "awaiting" || payment.phase === "timed_out") && (
+            {(payment.phase === "awaiting" || payment.phase === "timed_out" || payment.phase === "failed") && (
               <Button
                 type="button"
                 variant="outline"
@@ -244,8 +286,7 @@ export function PaystackPaySection({
       <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
         <span>
-          Your M-Pesa PIN is entered only on the official Paystack/M-Pesa prompt. MaliHub never
-          asks for or stores your M-Pesa PIN.
+          Your wallet PIN or card details are entered only in the official payment prompt or Paystack checkout. MaliHub never asks for them.
         </span>
       </p>
     </section>

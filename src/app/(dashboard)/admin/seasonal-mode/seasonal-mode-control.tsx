@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const options = [
-  { value: "none", label: "Normal mode", detail: "Use MaliHub&apos;s standard copper and dark theme." },
+  { value: "none", label: "Normal mode", detail: "Use MaliHub's standard copper and dark theme." },
   { value: "christmas", label: "Christmas", detail: "Festive green and red accents with a Christmas message." },
   { value: "new-year", label: "New Year", detail: "Gold accents and a New Year message." },
   { value: "eid", label: "Eid", detail: "Emerald and gold accents with an Eid greeting." },
@@ -63,7 +63,7 @@ export function SeasonalModeControl({ initialSeason, initialMessage }: { initial
         placeholder="Use the default greeting"
         className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
       />
-      <p className="mt-1 text-xs text-muted-foreground">Leave blank to use MaliHub's default message for the selected occasion.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Leave blank to use MaliHub&apos;s default message for the selected occasion.</p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button type="button" onClick={() => void save()} disabled={saving}>
           {saving ? "Saving…" : season === "none" ? "Restore normal mode" : "Activate seasonal mode"}

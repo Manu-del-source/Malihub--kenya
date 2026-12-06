@@ -25,10 +25,10 @@ export default async function AdminAnalyticsPage() {
     prisma.siteAnalyticsEvent.findMany({ where: recentWhere, distinct: ["visitorHash"], select: { visitorHash: true } }),
     prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: liveSince } }, distinct: ["visitorHash"], select: { visitorHash: true } }),
     prisma.siteAnalyticsEvent.count({ where: { ...recentWhere, eventName: "product_view" } }),
-    prisma.siteAnalyticsEvent.groupBy({ by: ["eventName"], where: recentWhere, _count: { _all: true }, orderBy: { _count: { eventName: "desc" } } }),
+    prisma.siteAnalyticsEvent.groupBy({ by: ["eventName"], where: { ...recentWhere, eventName: { not: "heartbeat" } }, _count: { _all: true }, orderBy: { _count: { eventName: "desc" } } }),
     prisma.siteAnalyticsEvent.groupBy({ by: ["pagePath"], where: { ...recentWhere, eventName: { in: ["page_view", "product_view"] } }, _count: { _all: true }, orderBy: { _count: { pagePath: "desc" } }, take: 8 }),
-    prisma.siteAnalyticsEvent.groupBy({ by: ["deviceType"], where: recentWhere, _count: { _all: true }, orderBy: { _count: { deviceType: "desc" } } }),
-    prisma.siteAnalyticsEvent.findMany({ where: recentWhere, orderBy: { createdAt: "desc" }, take: 15, select: { eventName: true, pagePath: true, referrerHost: true, deviceType: true, createdAt: true } }),
+    prisma.siteAnalyticsEvent.groupBy({ by: ["deviceType"], where: { ...recentWhere, eventName: { in: ["page_view", "product_view"] } }, _count: { _all: true }, orderBy: { _count: { deviceType: "desc" } } }),
+    prisma.siteAnalyticsEvent.findMany({ where: { ...recentWhere, eventName: { not: "heartbeat" } }, orderBy: { createdAt: "desc" }, take: 15, select: { eventName: true, pagePath: true, referrerHost: true, deviceType: true, createdAt: true } }),
     prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: since7d }, eventName: { in: ["page_view", "product_view"] } }, orderBy: { createdAt: "asc" }, take: 5000, select: { createdAt: true } }),
     prisma.siteAnalyticsEvent.findMany({ where: { ...recentWhere, eventName: "search" }, orderBy: { createdAt: "desc" }, take: 200, select: { eventData: true } }),
   ]);

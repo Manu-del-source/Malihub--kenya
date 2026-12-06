@@ -40,13 +40,13 @@ export function SiteAnalyticsTracker() {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!pathname || readConsent() !== "all") return;
+    if (!pathname || pathname.startsWith("/admin") || readConsent() !== "all") return;
     sendEvent(/^\\/(?:product|products|listing|listings)\\//.test(pathname) ? "product_view" : "page_view");
   }, [pathname]);
 
   useEffect(() => {
     const onConsentChange = () => {
-      if (readConsent() === "all") sendEvent("page_view");
+      if (readConsent() === "all" && !window.location.pathname.startsWith("/admin")) sendEvent("page_view");
     };
     const onSearchSubmit = (event: Event) => {
       const form = event.target;
@@ -67,7 +67,7 @@ export function SiteAnalyticsTracker() {
     window.addEventListener("malihub:cookie-consent", onConsentChange);
     document.addEventListener("click", onTrackedInteraction, true);
     document.addEventListener("submit", onSearchSubmit, true);
-    const heartbeat = window.setInterval(() => sendEvent("heartbeat"), 60_000);
+    const heartbeat = window.setInterval(() => { if (!window.location.pathname.startsWith("/admin")) sendEvent("heartbeat"); }, 60_000);
     return () => {
       window.removeEventListener("malihub:cookie-consent", onConsentChange);
       document.removeEventListener("click", onTrackedInteraction, true);

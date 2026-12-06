@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 
   return {
     title: category.name,
-    description: `Browse ${category.name} listings across all 47 Kenyan counties on MaliHub.`,
+    description: `Explore ${category.name} from Kenyan sellers on MaliHub. Compare available listings and prices, filter by condition and location, and shop securely.`,
     alternates: { canonical: `/categories/${slug}` },
   };
 }

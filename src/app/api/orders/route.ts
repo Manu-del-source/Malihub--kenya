@@ -101,8 +101,8 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         data: {
-          orders: result.orders.map(({ id, orderNumber, sellerId, status, subtotalCents, totalCents }) => ({
-            id, orderNumber, sellerId, status, subtotalCents, totalCents,
+          orders: result.orders.map(({ id, orderNumber, sellerId, status, subtotalCents, totalCents, deliveryFeeCents, deliveryFeeStatus }) => ({
+            id, orderNumber, sellerId, status, subtotalCents, totalCents, deliveryFeeCents, deliveryFeeStatus,
           })),
         },
       },

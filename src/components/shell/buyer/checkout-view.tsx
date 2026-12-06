@@ -62,9 +62,10 @@ export type CheckoutViewProps = {
   summary: CheckoutSummary;
   addresses: Array<{ id: string; label: string; recipientName: string; phone: string; county: string; subCounty: string | null; town: string; area: string | null; building: string | null; landmark: string | null; isDefault: boolean }>;
   initialAddressId?: string | null;
+  deliveryQuotes: Record<string, { feeCents: number; separate: boolean } | null>;
 };
 
-export function CheckoutView({ summary, addresses, initialAddressId }: CheckoutViewProps) {
+export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuotes }: CheckoutViewProps) {
   const [stage, setStage] = useState<Stage>("review");
   const [selectedAddressId, setSelectedAddressId] = useState(initialAddressId ?? addresses[0]?.id ?? "");
   const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
@@ -85,7 +86,8 @@ export function CheckoutView({ summary, addresses, initialAddressId }: CheckoutV
     [selectedAddressId]
   );
 
-  const checkoutTotalCents = summary.subtotalCents;
+  const deliveryQuote = deliveryQuotes[selectedAddressId];
+  const checkoutTotalCents = summary.subtotalCents + (deliveryQuote?.feeCents ?? 0);
   const blockedByStock = summary.unavailableCount > 0;
 
   async function handlePay() {
@@ -93,6 +95,10 @@ export function CheckoutView({ summary, addresses, initialAddressId }: CheckoutV
 
     if (!selectedAddress) {
       setError("Add or select a delivery address before continuing.");
+      return;
+    }
+    if (!deliveryQuote) {
+      setError("Delivery pricing is unavailable for this address. Please contact support.");
       return;
     }
     setError(null);
@@ -105,6 +111,11 @@ export function CheckoutView({ summary, addresses, initialAddressId }: CheckoutV
       return;
     }
     setOrders(result.data);
+    if (result.data.reduce((sum, order) => sum + order.totalCents, 0) !== checkoutTotalCents) {
+      setError("The order total changed. Please review the updated amounts below before paying.");
+      setStage("paying");
+      return;
+    }
 
     // Open the hosted checkout for the first order right away — inside this
     // click, so the browser treats the popup as user-initiated. The remaining
@@ -273,6 +284,10 @@ export function CheckoutView({ summary, addresses, initialAddressId }: CheckoutV
                 <dt className="text-muted-foreground">Subtotal</dt>
                 <dd className="font-mono tabular-nums">{formatKes(summary.subtotalCents)}</dd>
               </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Delivery {summary.sellerCount > 1 && "(all sellers)"}</dt>
+                <dd className="text-right">{deliveryQuote ? (deliveryQuote.separate ? "Arranged separately" : formatKes(deliveryQuote.feeCents)) : "Unavailable"}</dd>
+              </div>
               <div className="flex items-center justify-between border-t border-border pt-2 text-base font-medium">
                 <dt>Total</dt>
                 <dd className="font-mono tabular-nums text-primary-400">
@@ -393,7 +408,7 @@ export function CheckoutView({ summary, addresses, initialAddressId }: CheckoutV
                 type="button"
                 className="mt-5 w-full"
                 onClick={() => void handlePay()} data-analytics-event="checkout_started"
-                disabled={blockedByStock || summary.totalCents <= 0 || !paystackReady || !selectedAddressId}
+                disabled={blockedByStock || summary.totalCents <= 0 || !paystackReady || !selectedAddressId || !deliveryQuote}
               >
                 {paystackReady
                   ? `Pay securely · ${formatKes(checkoutTotalCents)}`

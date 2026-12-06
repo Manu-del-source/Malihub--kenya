@@ -47,6 +47,7 @@ const SECURITY_HEADERS: { key: string; value: string }[] = [
       ["connect-src 'self' https://api.paystack.co https://checkout.paystack.com https://api.cloudinary.com https://res.cloudinary.com https://www.google.com https://analytics.google.com https://stats.g.doubleclick.net", chatWebSocketOrigin].filter(Boolean).join(" "),
       "frame-src 'self' https://checkout.paystack.com https://upload-widget.cloudinary.com",
       "object-src 'none'",
+      "frame-ancestors 'self'",
       "base-uri 'self'",
       "form-action 'self'",
       "upgrade-insecure-requests",

@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemoListing, NON_DEMO_LISTING } from "@/lib/catalog/demo-listings";
 
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { getUnitPriceCents } from "@/lib/pricing/product-price-tiers";
@@ -123,7 +124,7 @@ export async function getCart(db: CartStore, userId: string): Promise<CartView> 
   });
 
   const items: CartLine[] = rows.map((row: CartItemWithProduct) => {
-    const isAvailable = row.product.status === "ACTIVE";
+    const isAvailable = row.product.status === "ACTIVE" && !isDemoListing(row.product.slug) && row.quantity <= row.product.quantity;
     return {
       id: row.id,
       productId: row.productId,
@@ -152,7 +153,7 @@ export async function getCart(db: CartStore, userId: string): Promise<CartView> 
 /** Lightweight projection for dashboards and navigation badges. */
 export async function getCartSummary(db: CartStore, userId: string): Promise<CartSummary> {
   const rows = await db.cartItem.findMany({
-    where: { userId, product: { status: "ACTIVE" } },
+    where: { userId, product: { status: "ACTIVE", ...NON_DEMO_LISTING } },
     select: {
       quantity: true,
       product: { select: { priceCents: true, priceTiers: { orderBy: { minQuantity: "asc" }, select: { minQuantity: true, unitPriceCents: true } } } },
@@ -173,12 +174,12 @@ export async function getCartSummary(db: CartStore, userId: string): Promise<Car
 async function requireActiveProduct(db: CartStore, productId: string) {
   const product = await db.product.findUnique({
     where: { id: productId },
-    select: { id: true, status: true, quantity: true, priceCents: true, title: true },
+    select: { id: true, slug: true, status: true, quantity: true, priceCents: true, title: true },
   });
   if (!product) {
     throw new CartError("That listing no longer exists.", "not_found");
   }
-  if (product.status !== "ACTIVE") {
+  if (product.status !== "ACTIVE" || isDemoListing(product.slug)) {
     throw new CartError(`"${product.title}" is no longer available.`, "unavailable");
   }
   return product;

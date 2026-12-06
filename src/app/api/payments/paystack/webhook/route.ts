@@ -93,6 +93,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Invalid payload." }, { status: 400 });
     }
 
+    if (outcome.kind === "verification_failed" && outcome.retryable) {
+      return NextResponse.json({ success: false, error: "Verification temporarily unavailable." }, { status: 503 });
+    }
     return NextResponse.json({ success: true, data: { received: true } }, { status: 200 });
   } catch (error) {
     logServerError("POST /api/payments/paystack/webhook failed", error);

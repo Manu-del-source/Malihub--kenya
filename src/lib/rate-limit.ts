@@ -10,13 +10,9 @@ export type RateLimitResult = {
 };
 
 /**
- * Each limiter is created lazily so a missing Redis config doesn't crash
- * the module graph — every exported check below handles `getRedis() ===
- * null` by allowing the request through (fail-open) with a console
- * warning. Deliberate availability trade-off: an Upstash outage degrades
- * to "no rate limiting" rather than "the whole app returns 500s".
- * Production deployments must have Redis configured for these
- * protections to actually apply — see README.
+ * Create limiters lazily. Public low-risk reads retain fail-open behaviour
+ * for missing Redis; sensitive operations use checkStrict and deny requests
+ * in production when the limiter is unavailable.
  */
 function buildLimiter(prefix: string, limit: number, windowSeconds: number): Ratelimit | null {
   const redis = getRedis();
@@ -84,6 +80,8 @@ const limiters = {
   chatWsTicket: () => buildLimiter("chat-ws-ticket", 20, 60),
   // Public supplier lead form: a small hourly allowance per source IP.
   supplierEnquiry: () => buildLimiter("supplier-enquiry", 5, 3600),
+  analyticsSource: () => buildLimiter("analytics-source", 120, 60),
+  analyticsGlobal: () => buildLimiter("analytics-global", 1200, 60),
   api: () => buildLimiter("api", 120, 60),
 } as const;
 
@@ -111,20 +109,22 @@ async function checkStrict(limiter: Ratelimit | null, key: string): Promise<Rate
 }
 
 export const rateLimit = {
-  login: (email: string) => check(limiters.login(), email.toLowerCase()),
-  signup: (ip: string) => check(limiters.signup(), ip),
-  passwordReset: (email: string) => check(limiters.passwordReset(), email.toLowerCase()),
-  listingCreate: (sellerId: string) => check(limiters.listingCreate(), sellerId),
-  listingImageUpload: (sellerId: string) => check(limiters.listingImageUpload(), sellerId),
-  messageImageUpload: (userId: string) => check(limiters.messageImageUpload(), userId),
+  login: (email: string) => checkStrict(limiters.login(), email.toLowerCase()),
+  signup: (ip: string) => checkStrict(limiters.signup(), ip),
+  passwordReset: (email: string) => checkStrict(limiters.passwordReset(), email.toLowerCase()),
+  listingCreate: (sellerId: string) => checkStrict(limiters.listingCreate(), sellerId),
+  listingImageUpload: (sellerId: string) => checkStrict(limiters.listingImageUpload(), sellerId),
+  messageImageUpload: (userId: string) => checkStrict(limiters.messageImageUpload(), userId),
   orderCreate: (buyerId: string) => checkStrict(limiters.orderCreate(), buyerId),
   paymentInitiate: (buyerId: string) => checkStrict(limiters.paymentInitiate(), buyerId),
   paymentStatusCheck: (buyerId: string) => checkStrict(limiters.paymentStatusCheck(), buyerId),
   cartMutate: (buyerId: string) => check(limiters.cartMutate(), buyerId),
-  avatarUpload: (userId: string) => check(limiters.avatarUpload(), userId),
-  chatWsTicket: (userId: string) => check(limiters.chatWsTicket(), userId),
+  avatarUpload: (userId: string) => checkStrict(limiters.avatarUpload(), userId),
+  chatWsTicket: (userId: string) => checkStrict(limiters.chatWsTicket(), userId),
   webhook: (sourceIp: string) => check(limiters.webhook(), sourceIp),
-  supplierEnquiry: (ip: string) => check(limiters.supplierEnquiry(), ip),
+  supplierEnquiry: (ip: string) => checkStrict(limiters.supplierEnquiry(), ip),
+  analyticsSource: (source: string) => checkStrict(limiters.analyticsSource(), source),
+  analyticsGlobal: () => checkStrict(limiters.analyticsGlobal(), "all"),
   api: (userIdOrIp: string) => check(limiters.api(), userIdOrIp),
 };
 

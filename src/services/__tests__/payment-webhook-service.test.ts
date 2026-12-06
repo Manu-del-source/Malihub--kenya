@@ -478,6 +478,20 @@ describe("re-verification gate — Paystack's own API is the final word", () => 
     assert.equal(auditsOf("payment.verification_failed").length, 1);
   });
 
+  it("recovers an identical signed delivery after a transient verification failure", async () => {
+    const { order, payment, body } = await setup();
+    const first = stubClient({ error: new Error("unavailable") });
+    const failed = await service.handlePaystackWebhook(db(), { rawBody: body, signature: sign(body), client: first.client, env: ENV });
+    assert.equal(failed.kind === "verification_failed" && failed.retryable, true);
+    const verified = stubClient({ ok: { status: "success", reference: payment.customerReference, amount: order.totalCents, currency: "KES" } });
+    const request = { rawBody: body, signature: sign(body), client: verified.client, env: ENV };
+    assert.equal((await service.handlePaystackWebhook(db(), request)).kind, "processed");
+    assert.equal((await service.handlePaystackWebhook(db(), request)).kind, "duplicate");
+    assert.equal(events().length, 1);
+    assert.equal(events()[0]!.processingStatus, "PROCESSED");
+    assert.equal(store.tables.orders.get(order.id)!.status, "PAID");
+  });
+
   it("keeps provider exceptions out of outcomes, logs, and audit metadata", async () => {
     const { body } = await setup();
     const fakeSecret = "synthetic-provider-private-secret";

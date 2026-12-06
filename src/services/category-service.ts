@@ -1,4 +1,5 @@
 import "server-only";
+import { NON_DEMO_LISTING } from "@/lib/catalog/demo-listings";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_CATEGORIES } from "@/lib/constants";
 
@@ -32,6 +33,7 @@ export async function getActiveCategoriesWithCounts(
         by: ["categoryId"],
         where: {
           status: "ACTIVE",
+          ...NON_DEMO_LISTING,
           category: { isActive: true, slug: { notIn: ["vehicles", "property"] } },
           OR: [
             { seller: { verificationStatus: "VERIFIED" } },

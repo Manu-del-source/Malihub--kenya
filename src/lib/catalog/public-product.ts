@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Prisma } from "@prisma/client";
+import { storefrontSlug } from "./storefront-slug";
 import type { ProductWithRelations } from "@/types";
 
 /** Fields intentionally visible to marketplace visitors. Never include the
@@ -34,6 +35,7 @@ export const PUBLIC_PRODUCT_SELECT = {
   category: { select: { id: true, name: true, slug: true, iconName: true, imageUrl: true } },
   seller: {
     select: {
+      id: true,
       businessName: true,
       slug: true,
       logoUrl: true,
@@ -96,7 +98,7 @@ export function toPublicProduct(product: PublicProductRow): PublicProduct {
     },
     seller: {
       businessName: product.seller.businessName,
-      slug: product.seller.slug,
+      slug: storefrontSlug(product.seller.businessName, product.seller.id),
       logoUrl: product.seller.logoUrl,
       verificationStatus: product.seller.verificationStatus,
       ratingAverage: Number(product.seller.ratingAverage),

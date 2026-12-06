@@ -1,3 +1,4 @@
+import { NON_DEMO_LISTING } from "@/lib/catalog/demo-listings";
 import { logServerError } from "@/lib/safe-log";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -13,7 +14,7 @@ export async function GET() {
         slug: true,
         iconName: true,
         parentId: true,
-        _count: { select: { products: { where: { status: "ACTIVE" } } } },
+        _count: { select: { products: { where: { status: "ACTIVE", ...NON_DEMO_LISTING } } } },
       },
     });
 

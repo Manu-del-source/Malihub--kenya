@@ -16,6 +16,8 @@ import {
   seedProduct,
   seedProfile,
   seedSeller,
+  seedSupplier,
+  seedSupplierProduct,
   type FakeMarketplaceStore,
 } from "./fake-marketplace-store";
 
@@ -114,6 +116,52 @@ describe("checkout — cart becomes orders", () => {
     assert.equal(store.tables.cartItems.size, 0);
     assert.equal(store.tables.products.get(first.product.id)!.quantity, 3);
     assert.equal(store.tables.products.get(second.product.id)!.quantity, 4);
+  });
+
+  it("charges configured delivery per seller and rejects unpriced counties", async () => {
+    const previous = process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON;
+    process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON = '{"Nairobi":25000}';
+    try {
+      const first = seedSellerListing("seller-1");
+      const second = seedSellerListing("seller-2");
+      seedCartItem(store, BUYER_A, first.product.id, 1);
+      seedCartItem(store, BUYER_A, second.product.id, 1);
+      await assert.rejects(() => service.checkoutCart(db, BUYER_A, { county: "Kiambu", address: "Test address" }), /not yet priced/);
+      assert.equal(store.tables.orders.size, 0);
+      const result = await service.checkoutCart(db, BUYER_A, { county: "Nairobi", address: "Test address" });
+      assert.equal(result.orders.length, 2);
+      for (const order of result.orders) {
+        assert.equal(order.deliveryFeeCents, 25_000);
+        assert.equal(order.totalCents, 125_000);
+        assert.equal(order.deliveryFeeStatus, "CONFIRMED");
+      }
+    } finally {
+      if (previous === undefined) delete process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON;
+      else process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON = previous;
+    }
+  });
+
+  it("rejects existing demo items without reserving stock", async () => {
+    const { product } = seedSellerListing("seller-1");
+    store.tables.products.get(product.id)!.slug = "seed-demo-phone";
+    seedCartItem(store, BUYER_A, product.id, 1);
+    await assert.rejects(() => service.checkoutCart(db, BUYER_A), /no longer available/);
+    assert.equal(store.tables.products.get(product.id)!.quantity, 5);
+    assert.equal(store.tables.orders.size, 0);
+  });
+
+  it("rolls back stock reservation for a stale supplier snapshot", async () => {
+    const { product } = seedSellerListing("seller-1");
+    const supplier = seedSupplier(store);
+    const source = seedSupplierProduct(store, { supplierId: supplier.id, stockVerifiedAt: new Date(Date.now() - 72 * 3600_000) });
+    store.tables.products.get(product.id)!.supplierProductId = source.id;
+    seedCartItem(store, BUYER_A, product.id, 1);
+    await assert.rejects(() => service.checkoutCart(db, BUYER_A), /Supplier stock needs confirmation/);
+    assert.equal(store.tables.products.get(product.id)!.quantity, 5);
+    assert.equal(store.tables.orders.size, 0);
+    store.tables.supplierProducts.get(source.id)!.stockVerifiedAt = new Date();
+    const result = await service.checkoutCart(db, BUYER_A);
+    assert.equal(result.orders.length, 1);
   });
 
   it("records order items with the database unit price and quantities", async () => {

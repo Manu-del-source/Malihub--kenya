@@ -50,14 +50,14 @@ export function ListingCard({
           aria-label={`View ${listing.title}`}
           className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <Image
+          {listing.imageUrl ? <Image
             src={listing.imageUrl}
             alt={listing.title}
             fill
             sizes="(min-width: 1280px) 240px, (min-width: 640px) 30vw, 48vw"
             priority={priority}
             className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
-          />
+          /> : <span className="flex h-full items-center justify-center text-xs text-muted-foreground">No image available</span>}
         </Link>
         <FavoriteButton
           productId={listing.id}

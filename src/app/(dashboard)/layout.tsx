@@ -39,7 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </span>
           </Link>
 
-          <form action="/marketplace" method="get" className="order-3 flex w-full min-w-0 md:order-none md:mx-auto md:max-w-2xl md:flex-1">
+          <form action="/marketplace" method="get" data-analytics-event="search" className="order-3 flex w-full min-w-0 md:order-none md:mx-auto md:max-w-2xl md:flex-1">
             <label htmlFor="dashboard-marketplace-search" className="sr-only">Search products and listings</label>
             <div className="glass-control flex h-11 w-full overflow-hidden rounded-full transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15">
               <Search className="ml-3.5 mt-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />

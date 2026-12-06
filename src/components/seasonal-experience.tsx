@@ -12,15 +12,33 @@ const labels: Record<Exclude<Season, "none">, string> = {
   "black-friday": "Black Friday",
 };
 
-function Garland() {
+function ChristmasTrim({ mirrored = false }: { mirrored?: boolean }) {
   return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 100 28" className="h-7 w-full max-w-28" fill="none">
-      <path d="M0 4 Q50 32 100 4" stroke="#b98b53" />
-      <g stroke="#e8bf83" strokeWidth="1.5">
-        <path d="M15 11v5m35 2v4m35-11v5" />
-      </g>
-      <g fill="#f3cf85"><circle cx="15" cy="18" r="3" /><circle cx="85" cy="18" r="3" /></g>
-      <circle cx="50" cy="24" r="3" fill="#fff2cb" />
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 168 76"
+      preserveAspectRatio="xMinYMid meet"
+      className={`pointer-events-none h-auto w-full max-w-44 select-none ${mirrored ? "justify-self-end -scale-x-100" : ""}`}
+      fill="none"
+    >
+      {/* A draped cord with three different hand-painted ornaments. */}
+      <path d="M-6 2Q54 27 111 7T175 3" stroke="#cc9b51" strokeWidth="1.5" />
+      <path d="M23 11v12m36-8v15m40-19v8" stroke="#ead3a4" />
+      <rect x="20" y="22" width="6" height="4" rx="1" fill="#eac786" />
+      <circle cx="23" cy="35" r="10" fill="#b93c48" stroke="#f2c586" />
+      <path d="m14 32 17 6m-16-10 17 6" stroke="#f8d6a1" strokeWidth="2" />
+      <rect x="56" y="29" width="6" height="4" rx="1" fill="#eac786" />
+      <path d="M59 32q-16 11 0 23 16-12 0-23Z" fill="#e8b866" />
+      <path d="M59 35q-5 8 0 16" stroke="#fff1c8" />
+      <path d="m99 18 2 6 6 1-5 4 1 6-4-3-5 3 1-6-4-4 6-1Z" fill="#f3d99b" />
+      {/* Parcels sit along the sill, clear of the greeting. */}
+      <rect x="4" y="55" width="34" height="20" rx="2" fill="#b53e47" />
+      <path d="M21 55v20M4 60h34" stroke="#efc382" strokeWidth="3" />
+      <path d="M21 55c-14-1-11-12-5-7l5 7c4-13 13-9 9-4-2 3-6 4-9 4Z" stroke="#efc382" strokeWidth="2" />
+      <rect x="39" y="61" width="21" height="14" rx="1" fill="#e3b46c" />
+      <path d="M48 61v14m-9-11h21" stroke="#832936" strokeWidth="2" />
+      <path d="m80 55 1.5 4.5L86 61l-4.5 1.5L80 67l-1.5-4.5L74 61l4.5-1.5ZM137 17l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#f6dba1" />
     </svg>
   );
 }
@@ -62,10 +80,15 @@ export function SeasonalExperience() {
   if (!setting || setting.season === "none") return null;
   if (setting.season === "christmas") {
     return (
-      <aside aria-label="Christmas at MaliHub" className="seasonal-ribbon grid grid-cols-[2rem_minmax(0,auto)_2rem] items-center justify-center gap-2 px-3 py-1.5 text-center sm:grid-cols-[7rem_minmax(0,36rem)_7rem] sm:gap-6">
-        <Garland />
-        <p className="break-words text-xs font-semibold sm:text-sm">{setting.message || "Merry Christmas from MaliHub"}</p>
-        <Garland />
+      <aside
+        aria-label="Christmas at MaliHub"
+        className="grid grid-cols-[clamp(3rem,14vw,10rem)_minmax(0,36rem)_clamp(3rem,14vw,10rem)] items-center justify-between gap-1 overflow-hidden border-y border-[#bc9258] bg-gradient-to-r from-[#41121d] via-[#702533] to-[#41121d] text-center text-[#fff1d5] sm:gap-4"
+      >
+        <ChristmasTrim />
+        <p className="min-w-0 py-2 font-display text-sm font-semibold leading-tight [overflow-wrap:anywhere] sm:text-xl">
+          {setting.message || "Merry Christmas from MaliHub"}
+        </p>
+        <ChristmasTrim mirrored />
       </aside>
     );
   }

@@ -244,6 +244,46 @@ describe("non-success provider answers", () => {
     assert.equal(store.tables.payments.get(payment.id)!.status, "PROCESSING");
   });
 
+  it("recovers a terminal failed wallet charge after the approval window when transaction lookup cannot find it", async () => {
+    const { product } = seedListing();
+    const order = await placeOrder(BUYER_A, product.id);
+    const payment = seedAttempt(order.id, "MH-CHARGE-FAILED", order.totalCents, "PENDING", {
+      metadata: { paystack: { flow: "wallet", initialization: "unknown" } },
+      createdAt: new Date(Date.now() - 300_000),
+    });
+    const { client } = stubClient({ error: new PaystackClientErrorCtor("not found", "rejected", 404) });
+    client.checkPendingCharge = async (reference) => ({ reference, status: "failed", amount: order.totalCents, currency: "KES" });
+    assert.deepEqual(await service.verifyPaystackPaymentStatus(db(), { paymentId: payment.id, client, env: ENV }), { outcome: "verified_failed", paymentApplied: true });
+    assert.equal(store.tables.payments.get(payment.id)!.status, "FAILED");
+  });
+
+  it("never releases a wallet attempt if both Paystack lookups are missing", async () => {
+    const { product } = seedListing();
+    const order = await placeOrder(BUYER_A, product.id);
+    const payment = seedAttempt(order.id, "MH-CHARGE-MISSING", order.totalCents, "PENDING", {
+      metadata: { paystack: { flow: "wallet", initialization: "unknown" } },
+      createdAt: new Date(Date.now() - 300_000),
+    });
+    const { client } = stubClient({ error: new PaystackClientErrorCtor("not found", "rejected", 404) });
+    client.checkPendingCharge = async () => { throw new PaystackClientErrorCtor("not found", "rejected", 404); };
+    await assert.rejects(service.verifyPaystackPaymentStatus(db(), { paymentId: payment.id, client, env: ENV }));
+    assert.equal(store.tables.payments.get(payment.id)!.status, "PENDING");
+  });
+
+  it("still independently verifies an early charge success before settling", async () => {
+    const { product } = seedListing();
+    const order = await placeOrder(BUYER_A, product.id);
+    const payment = seedAttempt(order.id, "MH-CHARGE-SUCCESS", order.totalCents, "PENDING", {
+      metadata: { paystack: { flow: "wallet", initialization: "unknown" } },
+      createdAt: new Date(Date.now() - 30_000),
+    });
+    const { client, calls } = stubClient({ ok: { status: "success", reference: payment.customerReference, amount: order.totalCents, currency: "KES" } });
+    client.checkPendingCharge = async (reference) => ({ reference, status: "success", amount: order.totalCents, currency: "KES" });
+    assert.equal((await service.verifyPaystackPaymentStatus(db(), { paymentId: payment.id, client, env: ENV })).outcome, "verified_success");
+    assert.equal(calls.length, 1);
+    assert.equal(store.tables.payments.get(payment.id)!.status, "SUCCESS");
+  });
+
   it("does not treat an unrecognized provider status as a definitive failure", async () => {
     const { product } = seedListing();
     const order = await placeOrder(BUYER_A, product.id);

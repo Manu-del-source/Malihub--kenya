@@ -10,7 +10,7 @@ import {
   verifyPaystackPaymentStatus,
   type VerifyPaystackStatusResult,
 } from "@/services/payment-verify-service";
-import type { PaystackClient, PaystackConfigSource } from "@/lib/payments/paystack";
+import { isPaystackAccessCode, isPaystackReference, type PaystackClient, type PaystackConfigSource } from "@/lib/payments/paystack";
 import type {
   BuyerPaymentSnapshot,
   BuyerPaymentStatusSnapshot,
@@ -63,6 +63,7 @@ const ATTEMPT_SELECT = {
   retryCount: true,
   createdAt: true,
   paidAt: true,
+  metadata: true,
 } satisfies Prisma.PaymentSelect;
 
 type AttemptRow = {
@@ -75,6 +76,7 @@ type AttemptRow = {
   retryCount: number;
   createdAt: Date;
   paidAt: Date | null;
+  metadata?: Prisma.JsonValue;
 };
 
 /**
@@ -107,6 +109,10 @@ export async function readBuyerPaymentSnapshot(
   const awaitingConfirmation = Boolean(
     latest && (latest.status === "PENDING" || latest.status === "PROCESSING")
   );
+  const meta = latest?.metadata as { paystack?: { flow?: string; accessCode?: unknown } } | null;
+  const hostedCheckoutAvailable = payable && awaitingConfirmation && latest?.provider === "PAYSTACK" &&
+    meta?.paystack?.flow !== "wallet" && isPaystackAccessCode(meta?.paystack?.accessCode) &&
+    isPaystackReference(latest.customerReference);
   const remaining = Math.max(0, MAX_PAYMENT_ATTEMPTS_PER_ORDER - attempts.length);
 
   return {
@@ -136,6 +142,7 @@ export async function readBuyerPaymentSnapshot(
     },
     payable,
     awaitingConfirmation,
+    ...(hostedCheckoutAvailable ? { hostedCheckoutAvailable: true } : {}),
     // An active attempt may always be joined/resumed (never capped); creating
     // a NEW attempt requires budget left. The route re-checks both — this is
     // presentation, not enforcement.

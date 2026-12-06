@@ -39,8 +39,8 @@ export const PAYSTACK_INITIALIZE_ENDPOINT = "/api/payments/paystack/initialize";
 export const PAYMENT_STATUS_ENDPOINT = "/api/payments/paystack/verify";
 
 /** How often the waiting screen asks the server, and for how long. */
-export const PAYMENT_POLL_INTERVAL_MS = 6_000;
-export const PAYMENT_POLL_WINDOW_MS = 210_000;
+export const PAYMENT_POLL_INTERVAL_MS = 12_000;
+export const PAYMENT_POLL_WINDOW_MS = 270_000;
 
 /**
  * The payment methods the checkout may offer.
@@ -93,7 +93,7 @@ export type CheckoutOrder = {
 /** Paystack InlineJS transaction details returned by the server. */
 export type PaystackCheckoutResult =
   | { mode?: "hosted"; accessCode: string; reference: string; reused: boolean }
-  | { mode: "wallet"; reference: string; reused: boolean };
+  | { mode: "wallet"; reference: string; reused: boolean; confirmation?: "accepted" | "unknown" };
 
 export type PaystackChoice = { channel: "card" } | { channel: "mpesa" | "airtel"; phone: string };
 
@@ -114,7 +114,7 @@ export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
  */
 const FRIENDLY_PROVIDER_ERRORS: Readonly<Record<string, string>> = {
   provider_not_configured: "Online payments are temporarily unavailable. Please try again later.",
-  provider_unavailable: "We couldn't reach the payment service just now. Please try again in a moment.",
+  provider_unavailable: "We could not confirm the payment request. Check its status before trying again.",
   provider_rejected: "The payment service couldn't process this payment. Please try again.",
   provider_invalid_response: "The payment service returned an unexpected response. Please try again.",
   provider_retired: "This payment needs to be checked by our support team. Please contact us with the order number.",

@@ -51,6 +51,8 @@ export type BuyerPaymentSnapshot = {
   payable: boolean;
   /** An attempt exists and is waiting on the provider (PENDING/PROCESSING). */
   awaitingConfirmation: boolean;
+  /** A previously initialized hosted checkout can be reopened without creating another attempt. */
+  hostedCheckoutAvailable?: boolean;
   /**
    * A payment may be started now: the order is payable AND either an active
    * attempt can be joined (never capped) or a new attempt may be created

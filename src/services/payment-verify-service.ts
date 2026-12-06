@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   createPaystackClient,
+  PAYSTACK_WALLET_GRACE_MS,
   PaystackClientError,
   resolvePaystackConfig,
   safePaystackStatus,
@@ -183,8 +184,10 @@ export async function verifyPaystackPaymentStatus(
   // Paystack wallet prompts can be completed for three minutes. During this
   // window signed success webhooks still settle immediately, but status checks
   // must not prematurely release the active attempt for another charge.
-  const flow = (payment.metadata as { paystack?: { flow?: unknown } } | null)?.paystack?.flow;
-  if (flow === "wallet" && Date.now() - payment.createdAt.getTime() < 195_000) {
+  const meta = (payment.metadata as { paystack?: { flow?: unknown; initialization?: unknown } } | null)?.paystack;
+  const flow = meta?.flow;
+  const grace = flow === "wallet" && Date.now() - payment.createdAt.getTime() < PAYSTACK_WALLET_GRACE_MS;
+  if (grace && (meta?.initialization !== "unknown" || Date.now() - payment.createdAt.getTime() < 10_000)) {
     return { outcome: "still_pending" };
   }
 
@@ -210,6 +213,20 @@ export async function verifyPaystackPaymentStatus(
   // propagates as such: "we could not ask the provider" is NOT "the payment
   // failed".
   let status: Awaited<ReturnType<PaystackClient["verifyTransaction"]>> | null = null;
+  // Before the approval window closes, an ambiguous wallet attempt can be
+  // inspected using the charge endpoint (never POST another charge). A
+  // missing, pending or failed charge here cannot release the active attempt.
+  let chargeConfirmedSuccess = false;
+  if (grace && client.checkPendingCharge) {
+    try {
+      const charge = await client.checkPendingCharge(payment.customerReference);
+      chargeConfirmedSuccess = charge.status === "success" && charge.reference === payment.customerReference &&
+        charge.amount === payment.amountCents && charge.currency === payment.currency;
+    } catch (error) {
+      if (!(error instanceof PaystackClientError)) throw error;
+    }
+  }
+  if (grace && !chargeConfirmedSuccess) return { outcome: "still_pending" };
   let lastError: unknown = null;
   for (const reference of verificationReferences(payment)) {
     try {
@@ -226,6 +243,23 @@ export async function verifyPaystackPaymentStatus(
       throw error;
     }
   }
+  if (!status && flow === "wallet" && !grace && client.checkPendingCharge) {
+    try {
+      const charge = await client.checkPendingCharge(payment.customerReference);
+      if (charge.reference === payment.customerReference && charge.amount === payment.amountCents && charge.currency === payment.currency &&
+          ["failed", "abandoned"].includes(charge.status)) {
+        const claim = await db.$transaction(async (tx) => claimPaymentFailure(
+          tx, payment, { to: "FAILED", code: null, reason: `Paystack reported charge status "${safePaystackStatus(charge.status)}".` }, undefined
+        ));
+        if (claim === "claimed") await afterTerminalFailure(db, payment, "paystack:charge-check", "FAILED");
+        return { outcome: "verified_failed", paymentApplied: claim === "claimed" };
+      }
+      return { outcome: "still_pending" };
+    } catch (error) {
+      if (!(error instanceof PaystackClientError)) throw error;
+      // Two missing or unavailable endpoints are not a terminal result.
+    }
+  }
   if (!status) {
     // None of the known references exists at Paystack: the initiation never
     // completed provider-side (or the provider side was purged). Nothing to
@@ -238,6 +272,7 @@ export async function verifyPaystackPaymentStatus(
 
   // ─── The provider answered. Now corroborate it against OUR row. ─────────
   if (status.status !== "success") {
+    if (grace) return { outcome: "still_pending" };
     if (["pending", "default", "ongoing", "processing", "queued", "pay_offline"].includes(status.status)) {
       return { outcome: "still_pending" };
     }
@@ -245,7 +280,11 @@ export async function verifyPaystackPaymentStatus(
     if (status.status !== "failed" && status.status !== "abandoned") {
       return { outcome: "unknown_status", rawStatus: safePaystackStatus(status.status) };
     }
-    // Definitive failure only: use the same conditional claim as webhooks.
+    // Definitive failure only for the authoritative reference/amount/currency.
+    if (!verificationReferences(payment).includes(status.reference) || status.amount !== payment.amountCents || status.currency !== payment.currency) {
+      return { outcome: "unknown_status", rawStatus: "unrecognized" };
+    }
+    // Use the same conditional claim as webhooks.
     console.warn("[payments] Paystack reports a non-success status", {
       paymentId: payment.id,
       status: safePaystackStatus(status.status),

@@ -54,6 +54,7 @@ export type UsePaystackPaymentResult = {
   message: string | null;
   canRetry: boolean;
   isBusy: boolean;
+  hostedOpen: boolean;
   pay: (choice?: PaystackChoice) => Promise<boolean>;
   checkNow: () => Promise<void>;
   retry: (choice?: PaystackChoice) => Promise<boolean>;
@@ -74,6 +75,7 @@ export function usePaystackPayment({
   const [snapshot, setSnapshot] = useState<BuyerPaymentSnapshot | null>(initialSnapshot);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hostedOpen, setHostedOpen] = useState(false);
 
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
@@ -119,6 +121,14 @@ export function usePaystackPayment({
 
       if (next.awaitingConfirmation) {
         setPhaseBoth("awaiting");
+        if (!next.verification?.ok && next.verification?.attempted) {
+          setMessage("Paystack has not confirmed this payment. Do not pay again yet. Check status or contact support with your order reference.");
+        }
+      } else if (next.payable && next.payment === null) {
+        // Request failed before reservation: there is no active attempt.
+        setPhaseBoth("idle");
+        setMessage(null);
+        return true;
       }
       return false;
     },
@@ -173,7 +183,7 @@ export function usePaystackPayment({
       stopPolling();
       setPhaseBoth("timed_out");
       setMessage(
-        "We haven't received confirmation from Paystack yet. If you completed the payment it will be applied shortly — you can check again."
+        "We still have no confirmation from Paystack. Check status or contact support with your order reference. Do not pay again until the existing attempt is resolved."
       );
       return;
     }
@@ -200,35 +210,43 @@ export function usePaystackPayment({
     setBusy(false);
 
     if (!result.ok) {
-      setPhaseBoth(result.status === 0 || result.status >= 500 || result.code === "payment_initializing" ? "timed_out" : "failed");
-      setMessage(result.message);
+      const ambiguous = result.status === 0 || result.status >= 500 || result.code === "payment_initializing";
+      setPhaseBoth(ambiguous ? "awaiting" : "failed");
+      setMessage(ambiguous ? "We could not confirm whether the request was sent. Checking the existing payment; do not pay again yet." : result.message);
+      if (ambiguous) startPolling();
       return false;
     }
 
     if (result.data.mode === "wallet") {
       setPhaseBoth("awaiting");
-      setMessage(result.data.reused
-        ? "A payment attempt already exists. Check your phone or check payment status before trying again."
-        : "Check your phone for the mobile money payment prompt. Approve it there, then wait for confirmation.");
+      setMessage(result.data.confirmation === "unknown"
+        ? "Paystack has not confirmed that the prompt was sent. We are checking your existing payment. Do not submit another payment yet."
+        : result.data.reused
+          ? "A payment attempt already exists. Check your phone or check payment status before trying again."
+          : "Check your phone for the mobile money payment prompt. Approve it there, then wait for confirmation.");
       startPolling();
       return true;
     }
 
+    setHostedOpen(true);
     const opened = resumePaystackTransaction(result.data.accessCode, {
       onSuccess: () => {
+        if (mountedRef.current) setHostedOpen(false);
         // The popup says the buyer paid — treat it as "check now", not as
         // proof. The server re-verifies with Paystack before settling.
         void confirm();
       },
       onCancel: () => {
         if (!mountedRef.current) return;
+        setHostedOpen(false);
         setPhaseBoth("awaiting");
         setMessage(
-          "The Paystack window was closed. If you completed the payment, press Check status — otherwise you can pay again."
+          "The Paystack window was closed. Check status if you completed the payment, or resume the same secure checkout."
         );
       },
       onError: (error) => {
         if (!mountedRef.current) return;
+        setHostedOpen(false);
         setPhaseBoth("failed");
         setMessage(
           error.message?.toLowerCase().includes("cancel")
@@ -239,6 +257,7 @@ export function usePaystackPayment({
     });
 
     if (!opened) {
+      setHostedOpen(false);
       // The Paystack script has not finished loading. The attempt exists on
       // the server side; the buyer can resume it by pressing the button
       // again, which reuses the in-flight attempt.
@@ -293,6 +312,7 @@ export function usePaystackPayment({
     message,
     canRetry: phase === "failed" || phase === "timed_out" || phase === "idle",
     isBusy: busy,
+    hostedOpen,
     pay,
     checkNow,
     retry,

@@ -25,8 +25,7 @@ import { cn } from "@/utils";
  * re-checks `requireAdministrator()` server-side on every request, and every
  * mutation re-checks `requireAdministratorAction()`.
  *
- * Horizontally scrollable on small screens (same pattern as the dashboard's
- * mobile nav) so the admin area stays usable on a phone.
+ * Grid items wrap within the available width on phones and desktops.
  */
 const ADMIN_SECTIONS = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
@@ -50,7 +49,7 @@ export function AdminSectionNav() {
   return (
     <nav
       aria-label="Admin sections"
-      className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
     >
       {ADMIN_SECTIONS.map(({ label, href, icon: Icon }) => {
         const active =
@@ -61,13 +60,13 @@ export function AdminSectionNav() {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors",
+              "flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors",
               active
                 ? "border-primary/40 bg-primary/10 text-foreground"
                 : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
             )}
           >
-            <Icon className="h-4 w-4" aria-hidden />
+            <Icon className="h-4 w-4 shrink-0" aria-hidden />
             {label}
           </Link>
         );

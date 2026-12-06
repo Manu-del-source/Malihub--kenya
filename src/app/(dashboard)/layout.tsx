@@ -30,7 +30,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="pwa-dashboard-shell min-h-svh bg-background/80 text-foreground">
-      <header className="pwa-dashboard-header site-header-surface sticky top-0 z-50 border-b border-border/70">
+      <header className="pwa-dashboard-header site-header-surface relative z-50 border-b border-border/70">
         <Container className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:flex-nowrap md:gap-5 md:py-4">
           <Link href="/app" className="flex shrink-0 items-center gap-2.5" aria-label="MaliHub home">
             <span aria-hidden className="brand-mark flex h-10 w-10 items-center justify-center rounded-xl text-lg font-extrabold text-primary-foreground">M</span>
@@ -75,21 +75,30 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </Container>
 
-        <div className="hidden border-t border-border/60 bg-card/45 backdrop-blur-xl md:block">
+        <div className="border-t border-border/60 bg-card/90">
           <Container>
-            <nav className="pwa-dashboard-links flex items-center gap-1 overflow-x-auto py-2" aria-label="Account navigation">
-              <DashboardNavLinks items={primary} />
-              <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-foreground/10" />
-              <DashboardNavLinks items={account} />
-              <div className="ml-auto flex shrink-0 items-center gap-2 pl-3">
-                <form action={signOutAction}>
-                  <button type="submit" className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-red-500/10 hover:text-red-300">
-                    <LogOut className="h-4 w-4" aria-hidden />
-                    Sign out
-                  </button>
-                </form>
-              </div>
-            </nav>
+            <details className="py-1">
+              <summary className="cursor-pointer rounded-lg px-2 py-2.5 text-sm font-semibold">
+                Dashboard menu
+              </summary>
+              <nav aria-label="Dashboard navigation" className="grid gap-4 px-1 pb-4 pt-2 md:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">Marketplace and selling</p>
+                  <div className="flex flex-wrap gap-1"><DashboardNavLinks items={primary} /></div>
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">Account and tools</p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <DashboardNavLinks items={account} />
+                    <form action={signOutAction}>
+                      <button type="submit" className="flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium hover:bg-foreground/5">
+                        <LogOut className="h-4 w-4" aria-hidden /> Sign out
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </nav>
+            </details>
           </Container>
         </div>
       </header>

@@ -559,3 +559,39 @@ html[data-seasonal-mode="christmas"] .seasonal-ribbon { background: linear-gradi
 @media (prefers-reduced-motion: reduce) {
   .christmas-snow, .christmas-bulb, .christmas-gift-stack .gift { animation: none !important; }
 }
+
+/* Keep native scrolling responsive, including in Christmas mode.
+   Static decorations avoid repainting full-screen animated overlays. */
+html { scroll-behavior: auto; }
+body { background-attachment: scroll; }
+
+html[data-seasonal-mode="christmas"] .christmas-snow {
+  display: none;
+  animation: none;
+}
+html[data-seasonal-mode="christmas"] .christmas-garland,
+html[data-seasonal-mode="christmas"] .christmas-bulb,
+html[data-seasonal-mode="christmas"] .christmas-gift-stack {
+  filter: none;
+}
+html[data-seasonal-mode="christmas"] .christmas-bulb,
+html[data-seasonal-mode="christmas"] .christmas-gift-stack .gift {
+  animation: none;
+}
+html[data-seasonal-mode="christmas"] .seasonal-ribbon {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-seasonal-mode="christmas"] .christmas-wonderland {
+  contain: layout paint;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .glass, .glass-sm, .glass-panel, .glass-control,
+  .category-card, .site-header-surface {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: hsl(var(--card));
+  }
+  .hero-orbit, .hero-tile-enter { animation: none; }
+  .interactive-lift:hover { transform: none; }
+}

@@ -12,25 +12,16 @@ const labels: Record<Exclude<Season, "none">, string> = {
   "black-friday": "Black Friday",
 };
 
-function ChristmasDecorations() {
+function Garland() {
   return (
-    <div className="christmas-wonderland" aria-hidden="true">
-      <div className="christmas-snow christmas-snow-back" />
-      <div className="christmas-snow christmas-snow-front" />
-      <div className="christmas-garland">
-        <svg viewBox="0 0 1440 92" preserveAspectRatio="none">
-          <path d="M-10 4 C180 88 300 88 480 38 S780 0 960 42 S1260 90 1450 8" />
-          {Array.from({ length: 22 }, (_, index) => {
-            const x = 18 + index * 67;
-            const y = 11 + Math.sin(index * 0.72) * 29 + (index % 3) * 7;
-            return <g key={index} transform={`translate(${x} ${y})`}><path className="light-wire" d="M0 -5 v5" /><circle className={`christmas-bulb bulb-${index % 4}`} r="4.2" cy="4" /></g>;
-          })}
-        </svg>
-      </div>
-      <div className="christmas-corner-decor christmas-corner-left"><span>✦</span><span>❄</span><span>✧</span></div>
-      <div className="christmas-corner-decor christmas-corner-right"><span>✧</span><span>❄</span><span>✦</span></div>
-      <div className="christmas-gift-stack"><span className="gift gift-one">🎁</span><span className="gift gift-two">🎄</span><span className="gift gift-three">🎁</span></div>
-    </div>
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 100 28" className="h-7 w-full max-w-28" fill="none">
+      <path d="M0 4 Q50 32 100 4" stroke="#b98b53" />
+      <g stroke="#e8bf83" strokeWidth="1.5">
+        <path d="M15 11v5m35 2v4m35-11v5" />
+      </g>
+      <g fill="#f3cf85"><circle cx="15" cy="18" r="3" /><circle cx="85" cy="18" r="3" /></g>
+      <circle cx="50" cy="24" r="3" fill="#fff2cb" />
+    </svg>
   );
 }
 
@@ -69,10 +60,17 @@ export function SeasonalExperience() {
   }, []);
 
   if (!setting || setting.season === "none") return null;
+  if (setting.season === "christmas") {
+    return (
+      <aside aria-label="Christmas at MaliHub" className="seasonal-ribbon grid grid-cols-[2rem_minmax(0,auto)_2rem] items-center justify-center gap-2 px-3 py-1.5 text-center sm:grid-cols-[7rem_minmax(0,36rem)_7rem] sm:gap-6">
+        <Garland />
+        <p className="break-words text-xs font-semibold sm:text-sm">{setting.message || "Merry Christmas from MaliHub"}</p>
+        <Garland />
+      </aside>
+    );
+  }
   const label = labels[setting.season];
-  const defaultMessage = setting.season === "christmas"
-    ? "MaliHub wishes you a Merry Christmas"
-    : setting.season === "new-year"
+  const defaultMessage = setting.season === "new-year"
       ? "Happy New Year from MaliHub"
       : setting.season === "eid"
         ? "Eid Mubarak from MaliHub"
@@ -80,9 +78,8 @@ export function SeasonalExperience() {
 
   return (
     <>
-      {setting.season === "christmas" && <ChristmasDecorations />}
       <div className="seasonal-ribbon fixed inset-x-0 top-0 z-[80] flex min-h-9 items-center justify-center gap-2 px-4 py-2 text-center text-xs font-semibold backdrop-blur-md sm:text-sm">
-        <span aria-hidden>{setting.season === "christmas" ? "✦" : setting.season === "eid" ? "☾" : "✧"}</span>
+        <span aria-hidden>{setting.season === "eid" ? "☾" : "✧"}</span>
         <span>{setting.message || defaultMessage}</span>
         <span className="sr-only">{label} seasonal theme active</span>
       </div>

@@ -127,10 +127,10 @@ export default function RootLayout({
       >
         <ThemeProvider>
           <QueryProvider>
+            <SeasonalExperience />
             {children}
             <PwaInstallPrompt />
             <SiteAnalyticsTracker />
-            <SeasonalExperience />
             <Toaster
               position="top-center"
               richColors

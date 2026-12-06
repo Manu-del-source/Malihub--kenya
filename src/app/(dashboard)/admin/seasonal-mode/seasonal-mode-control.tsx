@@ -6,15 +6,34 @@ import { Button } from "@/components/ui/button";
 
 const options = [
   { value: "none", label: "Normal mode", detail: "Use MaliHub's standard copper and dark theme." },
-  { value: "christmas", label: "Christmas", detail: "Festive green and red accents with a Christmas message." },
+  { value: "christmas", label: "Christmas", detail: "Festive red and gold accents with a Christmas message." },
   { value: "new-year", label: "New Year", detail: "Gold accents and a New Year message." },
   { value: "eid", label: "Eid", detail: "Emerald and gold accents with an Eid greeting." },
   { value: "black-friday", label: "Black Friday", detail: "High-contrast monochrome promotional styling." },
 ] as const;
 
-export function SeasonalModeControl({ initialSeason, initialMessage }: { initialSeason: string; initialMessage: string }) {
+function toLocalInput(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16);
+}
+
+export function SeasonalModeControl({
+  initialSeason,
+  initialMessage,
+  initialStartsAt,
+  initialEndsAt,
+}: {
+  initialSeason: string;
+  initialMessage: string;
+  initialStartsAt: string | null;
+  initialEndsAt: string | null;
+}) {
   const [season, setSeason] = useState(initialSeason);
   const [message, setMessage] = useState(initialMessage);
+  const [startsAt, setStartsAt] = useState(toLocalInput(initialStartsAt));
+  const [endsAt, setEndsAt] = useState(toLocalInput(initialEndsAt));
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -24,11 +43,16 @@ export function SeasonalModeControl({ initialSeason, initialMessage }: { initial
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ season, message }),
+        body: JSON.stringify({
+          season,
+          message,
+          startsAt: startsAt ? new Date(startsAt).toISOString() : null,
+          endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+        }),
       });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not save seasonal mode");
-      toast.success(season === "none" ? "Normal MaliHub theme restored" : "Seasonal mode activated");
+      toast.success(season === "none" ? "Normal MaliHub theme restored" : startsAt || endsAt ? "Seasonal mode schedule saved" : "Seasonal mode activated");
       window.dispatchEvent(new Event("seasonal-mode-updated"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save seasonal mode");
@@ -64,9 +88,21 @@ export function SeasonalModeControl({ initialSeason, initialMessage }: { initial
         className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
       />
       <p className="mt-1 text-xs text-muted-foreground">Leave blank to use MaliHub&apos;s default message for the selected occasion.</p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="season-start" className="block text-sm font-semibold">Start date and time (optional)</label>
+          <input id="season-start" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
+        </div>
+        <div>
+          <label htmlFor="season-end" className="block text-sm font-semibold">End date and time (optional)</label>
+          <input id="season-end" type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">Dates use your browser&apos;s local time. Leave both blank to activate immediately with no automatic end date. Set an end date to return to Normal mode automatically.</p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button type="button" onClick={() => void save()} disabled={saving}>
-          {saving ? "Saving…" : season === "none" ? "Restore normal mode" : "Activate seasonal mode"}
+          {saving ? "Saving…" : season === "none" ? "Restore normal mode" : startsAt || endsAt ? "Save seasonal schedule" : "Activate seasonal mode"}
         </Button>
         <span className="text-xs text-muted-foreground">Applies to all visitors after saving.</span>
       </div>

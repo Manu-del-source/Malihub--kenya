@@ -35,10 +35,12 @@ export function SeasonalExperience() {
     };
     void load();
     const refresh = () => void load();
+    const interval = window.setInterval(refresh, 60_000);
     window.addEventListener("focus", refresh);
     window.addEventListener("seasonal-mode-updated", refresh);
     return () => {
       active = false;
+      window.clearInterval(interval);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("seasonal-mode-updated", refresh);
     };

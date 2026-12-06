@@ -2032,10 +2032,12 @@ model SupplierReturnRequest {
 
 /// One global, administrator-controlled seasonal storefront experience.
 model SiteExperienceSetting {
-  id        String   @id @default("global")
-  season    String   @default("none") @db.VarChar(32)
-  message   String?  @db.VarChar(120)
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id        String    @id @default("global")
+  season    String    @default("none") @db.VarChar(32)
+  message   String?   @db.VarChar(120)
+  startsAt  DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
   @@map("site_experience_settings")
 }

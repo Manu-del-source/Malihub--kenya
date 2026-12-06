@@ -78,8 +78,8 @@ export async function MarketplaceBrowser({
       {!compact && <MarketplaceBackButton />}
       {!compact && <section className="mb-3 overflow-hidden rounded-xl border border-foreground/10 bg-card shadow-2xl shadow-black/20 sm:mb-6 sm:rounded-2xl">
         {categoryLanding ? (
-          <div className="px-4 pb-1 pt-4 sm:px-5 sm:pt-5">
-            <h1 className="font-display text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+          <div className="px-3 pt-2 sm:px-4 sm:pt-3">
+            <h1 className="font-display text-sm font-semibold tracking-tight text-foreground sm:text-base">
               Browse categories
             </h1>
           </div>
@@ -97,7 +97,7 @@ export async function MarketplaceBrowser({
             </p>
           </div>
         )}
-        <form action="/marketplace" method="get" role="search" data-analytics-event="search" className={categoryLanding ? "bg-card px-3 pb-3 pt-2 sm:px-5 sm:pb-4" : "border-t border-foreground/10 bg-card px-3 py-2 sm:px-5 sm:py-3"}>
+        <form action="/marketplace" method="get" role="search" data-analytics-event="search" className={categoryLanding ? "bg-card px-3 pb-2 pt-1.5 sm:px-4 sm:pb-3" : "border-t border-foreground/10 bg-card px-3 py-2 sm:px-5 sm:py-3"}>
           <div className="flex gap-2">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Search products</span>
@@ -118,9 +118,9 @@ export async function MarketplaceBrowser({
         </form>
       </section>}
 
-      <div className={categoryLanding ? "grid grid-cols-[5.25rem_minmax(0,1fr)] items-start gap-2 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]" : undefined}>
+      <div className={categoryLanding ? "grid min-w-0 grid-cols-1 items-start gap-2 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-4 max-lg:[&>nav]:flex max-lg:[&>nav]:items-center max-lg:[&>nav]:gap-1 max-lg:[&>nav]:overflow-x-auto max-lg:[&>nav>h2]:sr-only max-lg:[&>nav>a]:min-h-11 max-lg:[&>nav>a]:shrink-0 max-lg:[&>nav>a]:flex-row max-lg:[&>nav>a]:gap-2 max-lg:[&>nav>a]:whitespace-nowrap max-lg:[&>nav>a]:px-3 max-lg:[&>nav>a]:py-2" : undefined}>
         {categoryLanding && <CategoryBrowser activeCategories={liveCategories} selected={activeCategory} query={clientParamsString} />}
-        <div className={categoryLanding ? "min-w-0 max-sm:[&_.grid.grid-cols-2]:grid-cols-1" : "min-w-0"}>
+        <div className={categoryLanding ? "min-w-0 max-lg:[&_.grid.grid-cols-2]:grid-cols-2" : "min-w-0"}>
       {categoryLanding && subcategories.length > 0 && (
         <nav aria-label="Subcategories" className="flex flex-wrap gap-2">
           {subcategories.map((option) => {
@@ -153,7 +153,7 @@ export async function MarketplaceBrowser({
         </div>
       </nav>}
 
-      <div className="mb-3 mt-3 flex items-end justify-between gap-3 border-b border-foreground/10 pb-3 sm:mb-5 sm:pb-4">
+      <div className="mb-2 mt-2 flex items-end justify-between gap-3 border-b border-foreground/10 pb-2 sm:mb-4 sm:pb-3">
         <div className="min-w-0">
           <h2 id={compact ? "latest-listings-heading" : undefined} className="font-display text-lg font-semibold tracking-tight sm:text-2xl">
             {(compact ? heading : undefined) ?? (flatParams.q ? "Search results" : activeCategory ? categoryOptions.find((option) => option.slug === activeCategory)?.name ?? "Explore this category" : "Browse all listings")}
@@ -205,7 +205,7 @@ export async function MarketplaceBrowser({
         </div>
       </div>
 
-      {!compact && !showCategoryLanding && <div className="mt-8 hidden grid-cols-3 gap-3 rounded-2xl border border-foreground/10 bg-card p-4 sm:grid sm:p-5 lg:mt-10">
+      {!compact && !showCategoryLanding && <div className="mt-8 hidden grid-cols-3 gap-3 rounded-2xl border border-foreground/10 bg-card p-4 lg:grid lg:p-5 lg:mt-10">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/10 text-amber-300"><Store className="h-5 w-5" aria-hidden /></div>
           <div><p className="text-sm font-semibold text-foreground">Seller information</p><p className="text-xs text-muted-foreground">Review the details on each listing</p></div>

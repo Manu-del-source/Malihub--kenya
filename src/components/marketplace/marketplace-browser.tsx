@@ -76,7 +76,7 @@ export async function MarketplaceBrowser({
   return (
     <div className="mx-auto max-w-[1440px] min-w-0 text-foreground">
       {!compact && <MarketplaceBackButton />}
-      {!compact && <section className="mb-4 overflow-hidden rounded-xl border border-foreground/10 bg-card shadow-2xl shadow-black/20 sm:mb-6 sm:rounded-2xl">
+      {!compact && <section className="mb-3 overflow-hidden rounded-xl border border-foreground/10 bg-card shadow-2xl shadow-black/20 sm:mb-6 sm:rounded-2xl">
         {categoryLanding ? (
           <div className="px-4 pb-1 pt-4 sm:px-5 sm:pt-5">
             <h1 className="font-display text-lg font-semibold tracking-tight text-foreground sm:text-xl">
@@ -84,20 +84,20 @@ export async function MarketplaceBrowser({
             </h1>
           </div>
         ) : (
-          <div className="bg-[radial-gradient(ellipse_at_top_right,rgba(201,151,70,0.16),transparent_55%),linear-gradient(135deg,hsl(var(--card)),hsl(var(--background)))] px-4 py-5 sm:p-8 lg:p-10">
-            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 sm:mb-3 sm:px-3 sm:text-xs">
+          <div className="bg-[radial-gradient(ellipse_at_top_right,rgba(201,151,70,0.16),transparent_55%),linear-gradient(135deg,hsl(var(--card)),hsl(var(--background)))] px-3 py-2.5 sm:px-5 sm:py-4">
+            <div className="mb-1 hidden items-center gap-2 rounded-full sm:inline-flex border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 sm:mb-1.5 sm:px-3 sm:text-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
               MaliHub Marketplace
             </div>
-            <h1 className="max-w-2xl font-display text-xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="max-w-2xl font-display text-base font-semibold tracking-tight text-foreground sm:text-xl">
               {heading ?? (flatParams.q ? `Results for “${flatParams.q}”` : "Find your next great deal")}
             </h1>
-            <p className="mt-1.5 max-w-xl text-xs leading-5 text-muted-foreground sm:mt-2 sm:text-base sm:leading-6">
+            <p className="mt-1 hidden max-w-xl text-sm leading-5 text-muted-foreground sm:block">
               Discover products from sellers across Kenya. Compare prices and shop with confidence.
             </p>
           </div>
         )}
-        <form action="/marketplace" method="get" role="search" data-analytics-event="search" className={categoryLanding ? "bg-card px-3 pb-3 pt-2 sm:px-5 sm:pb-4" : "border-t border-foreground/10 bg-card p-3 sm:p-4"}>
+        <form action="/marketplace" method="get" role="search" data-analytics-event="search" className={categoryLanding ? "bg-card px-3 pb-3 pt-2 sm:px-5 sm:pb-4" : "border-t border-foreground/10 bg-card px-3 py-2 sm:px-5 sm:py-3"}>
           <div className="flex gap-2">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Search products</span>
@@ -131,7 +131,7 @@ export async function MarketplaceBrowser({
         </nav>
       )}
 
-      {!categoryLanding && !compact && <nav aria-label="Browse categories" className="mb-5 sm:mb-7">
+      {!categoryLanding && !compact && <nav aria-label="Browse categories" className="mb-3 sm:mb-5">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-foreground">Categories</h2>
           <span className="hidden text-xs text-muted-foreground sm:inline">Shop by category</span>
@@ -153,10 +153,10 @@ export async function MarketplaceBrowser({
         </div>
       </nav>}
 
-      <div className="mb-4 mt-7 flex items-end justify-between gap-3 border-b border-foreground/10 pb-3 sm:mb-5 sm:pb-4">
+      <div className="mb-3 mt-3 flex items-end justify-between gap-3 border-b border-foreground/10 pb-3 sm:mb-5 sm:pb-4">
         <div className="min-w-0">
           <h2 id={compact ? "latest-listings-heading" : undefined} className="font-display text-lg font-semibold tracking-tight sm:text-2xl">
-            {heading ?? (flatParams.q ? "Search results" : activeCategory ? categoryOptions.find((option) => option.slug === activeCategory)?.name ?? "Explore this category" : "Browse all listings")}
+            {(compact ? heading : undefined) ?? (flatParams.q ? "Search results" : activeCategory ? categoryOptions.find((option) => option.slug === activeCategory)?.name ?? "Explore this category" : "Browse all listings")}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             {result.items.length > 0 ? "Fresh finds from sellers around Kenya" : "No listings found for these filters"}

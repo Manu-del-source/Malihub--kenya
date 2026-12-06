@@ -36,9 +36,11 @@ export function SeasonalExperience() {
     void load();
     const refresh = () => void load();
     window.addEventListener("focus", refresh);
+    window.addEventListener("seasonal-mode-updated", refresh);
     return () => {
       active = false;
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("seasonal-mode-updated", refresh);
     };
   }, []);
 

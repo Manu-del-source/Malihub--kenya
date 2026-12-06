@@ -53,7 +53,7 @@ export async function MarketplaceBrowser({
     Object.entries(flatParams).filter(([k, v]) => !!v && k !== "cursor") as [string, string][]
   ).toString();
   const [liveCategories, categoryOptions] = await Promise.all([
-    getActiveCategoriesWithCounts(12),
+    getActiveCategoriesWithCounts(categoryLanding ? Number.MAX_SAFE_INTEGER : 12),
     getActiveCategoryOptions(),
   ]);
   const chipCategories = liveCategories.length > 0
@@ -62,6 +62,16 @@ export async function MarketplaceBrowser({
   const activeCategory = flatParams.category;
   const hasActiveFilters = ["q", "category", "county", "town", "brand", "condition", "minPrice", "maxPrice", "sort"].some((key) => Boolean(flatParams[key]));
   const showCategoryLanding = categoryLanding && !hasActiveFilters;
+
+  const selectedIndex = categoryOptions.findIndex((option) => option.slug === activeCategory);
+  const subcategories = [];
+  if (selectedIndex >= 0) {
+    const depth = categoryOptions[selectedIndex]!.depth;
+    for (const option of categoryOptions.slice(selectedIndex + 1)) {
+      if (option.depth <= depth) break;
+      if (option.depth === depth + 1) subcategories.push(option);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1440px] min-w-0 text-foreground">
@@ -108,9 +118,20 @@ export async function MarketplaceBrowser({
         </form>
       </section>}
 
-      {showCategoryLanding ? <CategoryBrowser activeCategories={liveCategories} /> : null}
+      <div className={categoryLanding ? "grid grid-cols-[5.25rem_minmax(0,1fr)] items-start gap-2 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]" : undefined}>
+        {categoryLanding && <CategoryBrowser activeCategories={liveCategories} selected={activeCategory} query={clientParamsString} />}
+        <div className={categoryLanding ? "min-w-0 max-sm:[&_.grid.grid-cols-2]:grid-cols-1" : "min-w-0"}>
+      {categoryLanding && subcategories.length > 0 && (
+        <nav aria-label="Subcategories" className="flex flex-wrap gap-2">
+          {subcategories.map((option) => {
+            const query = new URLSearchParams(clientParamsString);
+            query.set("category", option.slug);
+            return <Link key={option.slug} scroll={false} href={`/marketplace?${query}`} className="rounded-lg border border-border bg-card px-3 py-2 text-sm hover:border-primary">{option.name}</Link>;
+          })}
+        </nav>
+      )}
 
-      {!showCategoryLanding && !compact && <nav aria-label="Browse categories" className="mb-5 sm:mb-7">
+      {!categoryLanding && !compact && <nav aria-label="Browse categories" className="mb-5 sm:mb-7">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-foreground">Categories</h2>
           <span className="hidden text-xs text-muted-foreground sm:inline">Shop by category</span>
@@ -135,7 +156,7 @@ export async function MarketplaceBrowser({
       <div className="mb-4 mt-7 flex items-end justify-between gap-3 border-b border-foreground/10 pb-3 sm:mb-5 sm:pb-4">
         <div className="min-w-0">
           <h2 id={compact ? "latest-listings-heading" : undefined} className="font-display text-lg font-semibold tracking-tight sm:text-2xl">
-            {heading ?? (flatParams.q ? "Search results" : activeCategory ? "Explore this category" : "Browse all listings")}
+            {heading ?? (flatParams.q ? "Search results" : activeCategory ? categoryOptions.find((option) => option.slug === activeCategory)?.name ?? "Explore this category" : "Browse all listings")}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             {result.items.length > 0 ? "Fresh finds from sellers around Kenya" : "No listings found for these filters"}
@@ -147,8 +168,8 @@ export async function MarketplaceBrowser({
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:gap-7">
-        {!compact && <div className="lg:hidden">
+      <div className={categoryLanding ? "flex min-w-0 flex-col gap-3" : "flex min-w-0 flex-col gap-4 lg:flex-row lg:gap-7"}>
+        {!compact && <div className={categoryLanding ? "" : "lg:hidden"}>
           <details className="group rounded-xl border border-foreground/10 bg-card">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
               <span className="inline-flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-primary" aria-hidden /> Filters &amp; refine</span>
@@ -160,19 +181,19 @@ export async function MarketplaceBrowser({
             </div>
           </details>
         </div>}
-        {!compact && <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:self-start">
+        {!compact && !categoryLanding && <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:self-start">
           <Suspense fallback={null}><SearchFiltersSidebar /></Suspense>
         </aside>}
         <div className="min-w-0 flex-1">
           {(!compact || result.items.length > 0) && (
-            <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
               <p className="text-xs text-muted-foreground sm:text-sm">
                 <span className="font-semibold text-foreground">{result.items.length}</span> listings on this page
               </p>
               <Suspense fallback={null}><SortDropdownWrapper currentSort={params.sort} /></Suspense>
             </div>
           )}
-          <SearchResultsGrid
+          <SearchResultsGrid key={clientParamsString}
             searchParamsString={clientParamsString}
             initialItems={initialItems}
             initialNextCursor={result.nextCursor}
@@ -198,6 +219,8 @@ export async function MarketplaceBrowser({
           <div><p className="text-sm font-semibold text-foreground">Compare listings</p><p className="text-xs text-muted-foreground">Check prices and product condition</p></div>
         </div>
       </div>}
+        </div>
+      </div>
     </div>
   );
 }

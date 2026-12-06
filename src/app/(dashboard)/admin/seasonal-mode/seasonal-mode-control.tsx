@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const options = [
-  { value: "none", label: "Normal mode", detail: "Use MaliHub's standard copper and dark theme." },
+  { value: "none", label: "Normal mode", detail: "Use MaliHub&apos;s standard copper and dark theme." },
   { value: "christmas", label: "Christmas", detail: "Festive green and red accents with a Christmas message." },
   { value: "new-year", label: "New Year", detail: "Gold accents and a New Year message." },
   { value: "eid", label: "Eid", detail: "Emerald and gold accents with an Eid greeting." },

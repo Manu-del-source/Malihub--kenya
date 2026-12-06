@@ -512,3 +512,50 @@ html[data-seasonal-mode="black-friday"] {
 }
 
 html[data-seasonal-mode]:not([data-seasonal-mode="none"]) body { padding-top: 2.25rem; }
+
+/* Christmas Wonderland: a lightweight, site-wide decorative layer.
+   It is deliberately global so storefront, account, login and checkout entry
+   pages share the same seasonal atmosphere without changing their workflows. */
+html[data-seasonal-mode="christmas"] body {
+  background-image:
+    radial-gradient(ellipse 62% 34% at 8% 0%, rgb(150 25 32 / .16), transparent 74%),
+    radial-gradient(ellipse 54% 34% at 100% 12%, rgb(218 169 91 / .12), transparent 72%),
+    radial-gradient(ellipse 42% 28% at 50% 100%, rgb(130 25 31 / .08), transparent 76%);
+}
+.christmas-wonderland { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; }
+.christmas-garland { position: absolute; z-index: 2; top: 2.1rem; left: 0; width: 100%; height: 4.8rem; opacity: .95; filter: drop-shadow(0 4px 7px rgb(0 0 0 / .3)); }
+.christmas-garland svg { width: 100%; height: 100%; overflow: visible; }
+.christmas-garland path { fill: none; stroke: #9a6b35; stroke-width: 3; }
+.christmas-garland .light-wire { stroke: #b58a50; stroke-width: 1.4; }
+.christmas-bulb { stroke: #f8e5bd; stroke-width: 1; filter: drop-shadow(0 0 5px currentColor); animation: christmas-twinkle 2.4s ease-in-out infinite alternate; }
+.bulb-0 { fill: #d94a48; color: #d94a48; }
+.bulb-1 { fill: #e7c16c; color: #e7c16c; animation-delay: -.8s; }
+.bulb-2 { fill: #fff0d0; color: #fff0d0; animation-delay: -1.4s; }
+.bulb-3 { fill: #a8a0a0; color: #a8a0a0; animation-delay: -.4s; }
+.christmas-snow { position: absolute; inset: -100% 0 0; opacity: .42; background-repeat: repeat; }
+.christmas-snow-back { background-image: radial-gradient(2px 2px at 40px 60px, #fff 98%, transparent), radial-gradient(1.5px 1.5px at 130px 190px, #fff 98%, transparent), radial-gradient(2px 2px at 260px 110px, #fff 98%, transparent); background-size: 310px 270px; animation: christmas-snowfall 24s linear infinite; }
+.christmas-snow-front { opacity: .26; background-image: radial-gradient(3px 3px at 70px 80px, #fff 98%, transparent), radial-gradient(2.5px 2.5px at 210px 170px, #fff 98%, transparent); background-size: 360px 310px; animation: christmas-snowfall 17s linear infinite; }
+.christmas-corner-decor { position: absolute; top: 7rem; display: flex; flex-direction: column; gap: 1.2rem; color: #e7c16c; opacity: .55; text-shadow: 0 0 12px rgb(231 193 108 / .5); }
+.christmas-corner-decor span:nth-child(2) { font-size: 1.7rem; }
+.christmas-corner-left { left: 1rem; }
+.christmas-corner-right { right: 1rem; }
+.christmas-gift-stack { position: absolute; right: 1.1rem; bottom: 1rem; display: flex; align-items: end; gap: .25rem; opacity: .72; filter: drop-shadow(0 5px 7px rgb(0 0 0 / .28)); }
+.christmas-gift-stack .gift { display: inline-block; animation: christmas-float 4s ease-in-out infinite; }
+.gift-one { font-size: 2.2rem; }
+.gift-two { font-size: 2.6rem; animation-delay: -.9s !important; }
+.gift-three { font-size: 1.7rem; animation-delay: -1.8s !important; }
+html[data-seasonal-mode="christmas"] .seasonal-ribbon { background: linear-gradient(100deg, #711c24, #a72d32 48%, #7b2028); color: #fff4df; border-bottom-color: rgb(231 193 108 / .5); }
+@keyframes christmas-snowfall { to { transform: translate3d(35px, 100%, 0); } }
+@keyframes christmas-twinkle { from { opacity: .45; } to { opacity: 1; } }
+@keyframes christmas-float { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-7px) rotate(3deg); } }
+@media (max-width: 640px) {
+  .christmas-garland { top: 2.25rem; height: 3.2rem; }
+  .christmas-garland svg { opacity: .8; }
+  .christmas-corner-decor { display: none; }
+  .christmas-gift-stack { right: .35rem; bottom: .35rem; opacity: .45; transform: scale(.75); transform-origin: bottom right; }
+  .christmas-snow-back { opacity: .22; }
+  .christmas-snow-front { opacity: .13; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow, .christmas-bulb, .christmas-gift-stack .gift { animation: none !important; }
+}

@@ -12,6 +12,28 @@ const labels: Record<Exclude<Season, "none">, string> = {
   "black-friday": "Black Friday",
 };
 
+function ChristmasDecorations() {
+  return (
+    <div className="christmas-wonderland" aria-hidden="true">
+      <div className="christmas-snow christmas-snow-back" />
+      <div className="christmas-snow christmas-snow-front" />
+      <div className="christmas-garland">
+        <svg viewBox="0 0 1440 92" preserveAspectRatio="none">
+          <path d="M-10 4 C180 88 300 88 480 38 S780 0 960 42 S1260 90 1450 8" />
+          {Array.from({ length: 22 }, (_, index) => {
+            const x = 18 + index * 67;
+            const y = 11 + Math.sin(index * 0.72) * 29 + (index % 3) * 7;
+            return <g key={index} transform={`translate(${x} ${y})`}><path className="light-wire" d="M0 -5 v5" /><circle className={`christmas-bulb bulb-${index % 4}`} r="4.2" cy="4" /></g>;
+          })}
+        </svg>
+      </div>
+      <div className="christmas-corner-decor christmas-corner-left"><span>✦</span><span>❄</span><span>✧</span></div>
+      <div className="christmas-corner-decor christmas-corner-right"><span>✧</span><span>❄</span><span>✦</span></div>
+      <div className="christmas-gift-stack"><span className="gift gift-one">🎁</span><span className="gift gift-two">🎄</span><span className="gift gift-three">🎁</span></div>
+    </div>
+  );
+}
+
 export function SeasonalExperience() {
   const [setting, setSetting] = useState<Setting | null>(null);
 
@@ -57,10 +79,13 @@ export function SeasonalExperience() {
         : "Seasonal deals are live on MaliHub";
 
   return (
-    <div className="seasonal-ribbon fixed inset-x-0 top-0 z-[80] flex min-h-9 items-center justify-center gap-2 px-4 py-2 text-center text-xs font-semibold backdrop-blur-md sm:text-sm">
-      <span aria-hidden>{setting.season === "christmas" ? "✦" : setting.season === "eid" ? "☾" : "✧"}</span>
-      <span>{setting.message || defaultMessage}</span>
-      <span className="sr-only">{label} seasonal theme active</span>
-    </div>
+    <>
+      {setting.season === "christmas" && <ChristmasDecorations />}
+      <div className="seasonal-ribbon fixed inset-x-0 top-0 z-[80] flex min-h-9 items-center justify-center gap-2 px-4 py-2 text-center text-xs font-semibold backdrop-blur-md sm:text-sm">
+        <span aria-hidden>{setting.season === "christmas" ? "✦" : setting.season === "eid" ? "☾" : "✧"}</span>
+        <span>{setting.message || defaultMessage}</span>
+        <span className="sr-only">{label} seasonal theme active</span>
+      </div>
+    </>
   );
 }

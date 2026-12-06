@@ -17,10 +17,15 @@ export default async function SeasonalModePage() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Storefront appearance</p>
         <h1 className="mt-1 font-display text-3xl font-medium">Seasonal mode</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Activate a seasonal look across MaliHub. The change is global and takes effect for visitors without a redeployment.
+          Activate or schedule a seasonal look across MaliHub. Scheduled changes happen automatically without a redeployment.
         </p>
       </header>
-      <SeasonalModeControl initialSeason={setting?.season ?? "none"} initialMessage={setting?.message ?? ""} />
+      <SeasonalModeControl
+        initialSeason={setting?.season ?? "none"}
+        initialMessage={setting?.message ?? ""}
+        initialStartsAt={setting?.startsAt?.toISOString() ?? null}
+        initialEndsAt={setting?.endsAt?.toISOString() ?? null}
+      />
     </Container>
   );
 }

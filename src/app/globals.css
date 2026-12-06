@@ -511,7 +511,7 @@ html[data-seasonal-mode="black-friday"] {
   border-bottom: 1px solid hsl(var(--primary) / .25);
 }
 
-html[data-seasonal-mode]:not([data-seasonal-mode="none"]) body { padding-top: 2.25rem; }
+html[data-seasonal-mode]:not([data-seasonal-mode="none"]):not([data-seasonal-mode="christmas"]) body { padding-top: 2.25rem; }
 
 /* Christmas Wonderland: a lightweight, site-wide decorative layer.
    It is deliberately global so storefront, account, login and checkout entry

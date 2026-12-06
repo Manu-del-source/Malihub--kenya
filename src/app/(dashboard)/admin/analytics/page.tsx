@@ -4,6 +4,7 @@ import { Container } from "@/components/ui/container";
 import { AdminStatCard } from "@/components/shell/admin/admin-stat-card";
 import { requireAdministrator } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { AnalyticsAutoRefresh } from "@/components/shell/admin/analytics-auto-refresh";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Site analytics" };
@@ -56,6 +57,7 @@ export default async function AdminAnalyticsPage() {
 
   return (
     <Container className="flex flex-col gap-8 py-8">
+      <AnalyticsAutoRefresh />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">MaliHub insights</p>

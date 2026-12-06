@@ -93,7 +93,7 @@ export function AddToCartButton({
   }
 
   return (
-    <Button className="w-full" size="lg" onClick={handleAdd} disabled={isPending}>
+    <Button className="w-full" size="lg" onClick={handleAdd} disabled={isPending} data-analytics-event="add_to_cart">
       {added ? (
         <>
           <Check className="h-4 w-4" aria-hidden />

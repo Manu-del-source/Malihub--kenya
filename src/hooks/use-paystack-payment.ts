@@ -8,6 +8,7 @@ import {
   PAYMENT_POLL_WINDOW_MS,
   paymentPhaseFromSnapshot,
   type PaymentPhase,
+  type PaystackChoice,
 } from "@/lib/payments/checkout-client";
 import { resumePaystackTransaction } from "@/lib/payments/paystack-popup";
 import {
@@ -53,9 +54,9 @@ export type UsePaystackPaymentResult = {
   message: string | null;
   canRetry: boolean;
   isBusy: boolean;
-  pay: () => Promise<boolean>;
+  pay: (choice?: PaystackChoice) => Promise<boolean>;
   checkNow: () => Promise<void>;
-  retry: () => Promise<boolean>;
+  retry: (choice?: PaystackChoice) => Promise<boolean>;
 };
 
 export function usePaystackPayment({
@@ -132,12 +133,12 @@ export function usePaystackPayment({
    */
   const confirm = useCallback(async () => {
     const result = await fetchPaymentStatus(order.id, { verify: true });
-    if (!mountedRef.current) return;
+    if (!mountedRef.current) return true;
     if (result.ok) {
-      applySnapshot(result.data);
-    } else {
-      setMessage(result.message);
+      return applySnapshot(result.data);
     }
+    setMessage(result.message);
+    return false;
   }, [order.id, applySnapshot]);
 
   const stopPolling = useCallback(() => {
@@ -185,22 +186,32 @@ export function usePaystackPayment({
     timerRef.current = setTimeout(() => void pollTick(), PAYMENT_POLL_INTERVAL_MS);
   }, [pollTick, stopPolling]);
 
-  const pay = useCallback(async (): Promise<boolean> => {
+  const pay = useCallback(async (choice?: PaystackChoice): Promise<boolean> => {
     if (busyRef.current) return false;
     busyRef.current = true;
     setBusy(true);
+    stopPolling();
     setPhaseBoth("initiating");
     setMessage(null);
 
-    const result = await initiatePaystackCheckout(order.id);
+    const result = await initiatePaystackCheckout(order.id, choice);
     busyRef.current = false;
     if (!mountedRef.current) return false;
     setBusy(false);
 
     if (!result.ok) {
-      setPhaseBoth("failed");
+      setPhaseBoth(result.status === 0 || result.status >= 500 || result.code === "payment_initializing" ? "timed_out" : "failed");
       setMessage(result.message);
       return false;
+    }
+
+    if (result.data.mode === "wallet") {
+      setPhaseBoth("awaiting");
+      setMessage(result.data.reused
+        ? "A payment attempt already exists. Check your phone or check payment status before trying again."
+        : "Check your phone for the mobile money payment prompt. Approve it there, then wait for confirmation.");
+      startPolling();
+      return true;
     }
 
     const opened = resumePaystackTransaction(result.data.accessCode, {
@@ -244,14 +255,14 @@ export function usePaystackPayment({
     );
     startPolling();
     return true;
-  }, [order.id, setPhaseBoth, startPolling, confirm]);
+  }, [order.id, setPhaseBoth, startPolling, stopPolling, confirm]);
 
   const checkNow = useCallback(async () => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
 
-    await confirm();
+    const terminal = await confirm();
 
     busyRef.current = false;
     if (!mountedRef.current) return;
@@ -259,12 +270,11 @@ export function usePaystackPayment({
 
     // A manual check restarts a fresh bounded window — the buyer explicitly
     // asked to keep waiting, so the loop is still finite.
-    if (phase !== "succeeded" && phase !== "failed") {
-      startPolling();
-    }
-  }, [confirm, phase, startPolling]);
+    if (!terminal) startPolling();
+    else stopPolling();
+  }, [confirm, startPolling, stopPolling]);
 
-  const retry = useCallback(() => pay(), [pay]);
+  const retry = useCallback((choice?: PaystackChoice) => pay(choice), [pay]);
 
   // Landing on an order whose attempt is still PROCESSING (a buyer returning
   // to the order page) resumes the bounded poll instead of waiting for a

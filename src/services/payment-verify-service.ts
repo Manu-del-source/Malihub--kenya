@@ -98,6 +98,7 @@ const VERIFY_PAYMENT_SELECT = {
   customerReference: true,
   providerTransactionId: true,
   metadata: true,
+  createdAt: true,
 } as const;
 
 type PaymentRow = {
@@ -110,6 +111,7 @@ type PaymentRow = {
   customerReference: string;
   providerTransactionId: string | null;
   metadata: unknown;
+  createdAt: Date;
 };
 
 /**
@@ -178,6 +180,14 @@ export async function verifyPaystackPaymentStatus(
     return { outcome: "already_terminal", status: payment.status };
   }
 
+  // Paystack wallet prompts can be completed for three minutes. During this
+  // window signed success webhooks still settle immediately, but status checks
+  // must not prematurely release the active attempt for another charge.
+  const flow = (payment.metadata as { paystack?: { flow?: unknown } } | null)?.paystack?.flow;
+  if (flow === "wallet" && Date.now() - payment.createdAt.getTime() < 195_000) {
+    return { outcome: "still_pending" };
+  }
+
   // `process.env` carries the documented PAYSTACK_* variables at runtime; the
   // cast narrows the Node type to the seam this service documents.
   const config = resolvePaystackConfig(params.env ?? (process.env as PaystackConfigSource));
@@ -228,12 +238,14 @@ export async function verifyPaystackPaymentStatus(
 
   // ─── The provider answered. Now corroborate it against OUR row. ─────────
   if (status.status !== "success") {
-    if (status.status === "pending" || status.status === "default") {
+    if (["pending", "default", "ongoing", "processing", "queued", "pay_offline"].includes(status.status)) {
       return { outcome: "still_pending" };
     }
-    // "failed"/"abandoned"/anything else: a terminal non-collection per
-    // Paystack's documented vocabulary. Run it through the same conditional
-    // claim the webhook path uses — a FAILED claim, never a silent drop.
+    // Unknown/nonterminal provider states must never permit a new charge.
+    if (status.status !== "failed" && status.status !== "abandoned") {
+      return { outcome: "unknown_status", rawStatus: safePaystackStatus(status.status) };
+    }
+    // Definitive failure only: use the same conditional claim as webhooks.
     console.warn("[payments] Paystack reports a non-success status", {
       paymentId: payment.id,
       status: safePaystackStatus(status.status),

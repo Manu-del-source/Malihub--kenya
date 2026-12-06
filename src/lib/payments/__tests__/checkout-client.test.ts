@@ -77,7 +77,7 @@ function snapshot(overrides: Partial<BuyerPaymentSnapshot> = {}): BuyerPaymentSn
 }
 
 describe("payment methods — only what the backend can actually collect", () => {
-  it("offers Paystack hosted checkout with M-Pesa and card support", () => {
+  it("offers Paystack hosted checkout with M-Pesa, Airtel Money and card support", () => {
     assert.equal(CHECKOUT_PATH, "/checkout");
     assert.equal(PAYMENT_METHODS.length, 1);
     assert.equal(PAYSTACK_METHOD.id, "paystack");
@@ -87,8 +87,8 @@ describe("payment methods — only what the backend can actually collect", () =>
     assert.equal(PAYSTACK_METHOD.enabled, true);
 
     const advertised = JSON.stringify(PAYMENT_METHODS).toLowerCase();
-    assert.match(PAYMENT_METHODS[0]!.description, /M-Pesa or debit\/credit card/);
-    for (const unsupported of ["airtel", "paypal", "bank transfer", "stripe"]) {
+    assert.match(PAYMENT_METHODS[0]!.description, /M-Pesa, Airtel Money or debit\/credit card/);
+    for (const unsupported of ["paypal", "bank transfer", "stripe"]) {
       assert.equal(
         advertised.includes(unsupported),
         false,
@@ -253,7 +253,8 @@ describe("POST /api/payments/paystack/initialize — exactly one field, never a 
     // The response says the checkout was created — never "paid".
     assert.equal(result.ok, true);
     if (result.ok) {
-      assert.equal(result.data.accessCode, "ASxK8-9fGhJkLmNpQrStUvWx");
+      assert.notEqual(result.data.mode, "wallet");
+      assert.equal("accessCode" in result.data ? result.data.accessCode : undefined, "ASxK8-9fGhJkLmNpQrStUvWx");
       assert.equal(result.data.reference, "MH-ABC12345");
       assert.equal(result.data.reused, false);
     }

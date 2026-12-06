@@ -262,7 +262,7 @@ export default async function BuyerOrderDetailPage({
             ) : null}
             <p className="mt-2 text-muted-foreground">
               {order.status === "PENDING"
-                ? "This order is awaiting payment — nothing has been charged yet. Pay with M-Pesa above, or cancel the order."
+                ? "This order is awaiting payment — nothing has been charged yet. Choose M-Pesa, Airtel Money or card above, or cancel the order."
                 : order.status === "PAID"
                   ? "Payment confirmed. The seller is preparing your order for dispatch."
                   : order.status === "SHIPPED"
@@ -322,7 +322,7 @@ export default async function BuyerOrderDetailPage({
                 </div>
                 {paymentSnapshot.payment.providerReference && (
                   <div className="flex justify-between gap-3">
-                    <dt>M-Pesa receipt</dt>
+                    <dt>Payment receipt</dt>
                     <dd className="font-mono text-foreground">
                       {paymentSnapshot.payment.providerReference}
                     </dd>

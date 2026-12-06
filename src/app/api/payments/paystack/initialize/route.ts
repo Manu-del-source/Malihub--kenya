@@ -21,7 +21,7 @@ import {
  * This endpoint never marks an order paid.
  *
  * ─── What the request may and may not carry ────────────────────────────────
- * Accepted: `{ orderId }` — and only that. Refused by design (zod strips it,
+ * Accepted: order id, optional supported channel, and wallet phone. Refused by design (zod strips it,
  * and the route never reads it): amount, currency, provider, callback URL,
  * buyer id, payment status. The amount comes from the order row, the buyer
  * email from the session, and every provider setting from server
@@ -80,7 +80,8 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
-  const orderId = input.data.orderId;
+  const { orderId, channel, phone } = input.data;
+  const wallet = channel === "mpesa" || channel === "airtel";
 
   const config = resolvePaystackConfig({
     PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY,
@@ -110,12 +111,16 @@ export async function POST(request: NextRequest) {
       }
 
       const existing = await tx.payment.findFirst({
-        where: { orderId: order.id, provider: "PAYSTACK", status: { in: ["PENDING", "PROCESSING"] } },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, customerReference: true, metadata: true },
+        where: { orderId: order.id, provider: "PAYSTACK", status: { in: ["PENDING", "PROCESSING", "SUCCESS"] } },
+        orderBy: [{ status: "desc" }, { createdAt: "desc" }],
+        select: { id: true, status: true, customerReference: true, metadata: true },
       });
       if (existing) {
-        const meta = existing.metadata as { paystack?: { authorizationUrl?: string; accessCode?: string } } | null;
+        if (existing.status === "SUCCESS") return { kind: "already_paid" as const };
+        const meta = existing.metadata as { paystack?: { authorizationUrl?: string; accessCode?: string; flow?: string } } | null;
+        if (meta?.paystack?.flow === "wallet" && isPaystackReference(existing.customerReference)) {
+          return { kind: "wallet_existing" as const, reference: existing.customerReference };
+        }
         if (isPaystackAccessCode(meta?.paystack?.accessCode) && isPaystackReference(existing.customerReference)) {
           return { kind: "existing" as const, accessCode: meta.paystack.accessCode, reference: existing.customerReference };
         }
@@ -135,13 +140,13 @@ export async function POST(request: NextRequest) {
         data: {
           orderId: order.id,
           provider: "PAYSTACK",
-          method: "MOBILE_MONEY",
+          method: channel === "card" ? "CARD" : "MOBILE_MONEY",
           status: "PENDING",
           amountCents: order.totalCents,
           currency: "KES",
           customerReference: reference,
           retryCount: 0,
-          metadata: { paystack: { initialization: "pending" } },
+          metadata: { paystack: { initialization: "pending", ...(wallet ? { flow: "wallet" } : {}) } },
         },
         select: { id: true },
       });
@@ -163,6 +168,9 @@ export async function POST(request: NextRequest) {
     if (reservation.kind === "attempt_limit") {
       return NextResponse.json({ success: false, error: "This order has reached its payment attempt limit. Contact support before trying again.", code: "payment_attempt_limit" }, { status: 409 });
     }
+    if (reservation.kind === "wallet_existing") {
+      return NextResponse.json({ success: true, data: { mode: "wallet", reference: reservation.reference, reused: true } });
+    }
     if (reservation.kind === "existing") {
       return NextResponse.json({ success: true, data: { accessCode: reservation.accessCode, reference: reservation.reference, reused: true } });
     }
@@ -174,6 +182,22 @@ export async function POST(request: NextRequest) {
 
     try {
       const client = createPaystackClient(config.config);
+      if (wallet && phone) {
+        const normalized = "+254" + phone.replace(/^\+?254|^0/, "");
+        const charge = await client.chargeMobileMoney({
+          email: user.email,
+          amountSubunits: order.totalCents,
+          reference,
+          phone: normalized,
+          provider: channel === "mpesa" ? "mpesa" : "atl",
+          metadata: { orderNumber: order.orderNumber, paymentId },
+        });
+        await prisma.payment.updateMany({
+          where: { id: paymentId, status: "PENDING" },
+          data: { status: "PROCESSING", metadata: { paystack: { flow: "wallet", initialization: "accepted" } } },
+        });
+        return NextResponse.json({ success: true, data: { mode: "wallet", reference: charge.reference, reused: false } });
+      }
       const initialized = await client.initializeTransaction({
         email: user.email,
         // KES minor units: Paystack documents amounts in the currency's subunit
@@ -182,6 +206,7 @@ export async function POST(request: NextRequest) {
         // this same value.
         amountSubunits: order.totalCents,
         reference,
+        cardOnly: channel === "card",
         metadata: { orderNumber: order.orderNumber, paymentId },
       });
       if (!isPaystackAccessCode(initialized.access_code) || !isPaystackReference(initialized.reference)) {
@@ -214,7 +239,7 @@ export async function POST(request: NextRequest) {
       // never create a fresh reference automatically in this request.
       await prisma.payment.updateMany({
         where: { id: paymentId, status: "PENDING" },
-        data: { metadata: { paystack: { initialization: "unknown" } } },
+        data: { metadata: { paystack: { initialization: "unknown", ...(wallet ? { flow: "wallet" } : {}) } } },
       }).catch(() => undefined);
       if (error instanceof PaystackClientError) {
         const status = error.kind === "not_configured" ? 503 : error.kind === "rejected" ? 502 : 503;

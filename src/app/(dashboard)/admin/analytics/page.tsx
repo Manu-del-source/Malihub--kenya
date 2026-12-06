@@ -20,7 +20,7 @@ export default async function AdminAnalyticsPage() {
   const liveSince = new Date(now.getTime() - 5 * 60 * 1000);
   const recentWhere = { createdAt: { gte: since24h } };
 
-  const [pageViews, visitors24h, liveVisitors, productViews, eventGroups, topPages, devices, recentEvents, trendEvents] = await Promise.all([
+  const [pageViews, visitors24h, liveVisitors, productViews, eventGroups, topPages, devices, recentEvents, trendEvents, searchEvents] = await Promise.all([
     prisma.siteAnalyticsEvent.count({ where: { ...recentWhere, eventName: "page_view" } }),
     prisma.siteAnalyticsEvent.findMany({ where: recentWhere, distinct: ["visitorHash"], select: { visitorHash: true } }),
     prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: liveSince } }, distinct: ["visitorHash"], select: { visitorHash: true } }),
@@ -30,6 +30,7 @@ export default async function AdminAnalyticsPage() {
     prisma.siteAnalyticsEvent.groupBy({ by: ["deviceType"], where: recentWhere, _count: { _all: true }, orderBy: { _count: { deviceType: "desc" } } }),
     prisma.siteAnalyticsEvent.findMany({ where: recentWhere, orderBy: { createdAt: "desc" }, take: 15, select: { eventName: true, pagePath: true, referrerHost: true, deviceType: true, createdAt: true } }),
     prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: since7d }, eventName: { in: ["page_view", "product_view"] } }, orderBy: { createdAt: "asc" }, take: 5000, select: { createdAt: true } }),
+    prisma.siteAnalyticsEvent.findMany({ where: { ...recentWhere, eventName: "search" }, orderBy: { createdAt: "desc" }, take: 200, select: { eventData: true } }),
   ]);
 
   const trend = Array.from({ length: 7 }, (_, index) => {
@@ -43,6 +44,15 @@ export default async function AdminAnalyticsPage() {
   });
   const maxTrend = Math.max(1, ...trend.map((day) => day.count));
   const deviceIcon = (name: string) => name === "mobile" ? Smartphone : name === "tablet" ? Tablet : Monitor;
+  const searchCounts = new Map<string, number>();
+  for (const event of searchEvents) {
+    const data = event.eventData as { label?: unknown } | null;
+    if (typeof data?.label === "string" && data.label.trim()) {
+      const term = data.label.trim();
+      searchCounts.set(term, (searchCounts.get(term) ?? 0) + 1);
+    }
+  }
+  const popularSearches = [...searchCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 
   return (
     <Container className="flex flex-col gap-8 py-8">

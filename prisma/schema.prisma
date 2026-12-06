@@ -1425,6 +1425,23 @@ model Notification {
 /// future analytics (views-over-time charts) — viewCount stays the field
 /// every read-path uses for display since summing this table per-request
 /// would be needlessly expensive.
+/// Consent-gated, first-party site analytics. Stores no raw IP address, email, or account ID.
+model SiteAnalyticsEvent {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  visitorHash  String   @map("visitor_hash")
+  eventName    String   @map("event_name")
+  pagePath     String   @map("page_path")
+  referrerHost String?  @map("referrer_host")
+  deviceType   String   @default("unknown") @map("device_type")
+  eventData    Json?    @map("event_data")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([eventName, createdAt])
+  @@index([visitorHash, createdAt])
+  @@map("site_analytics_events")
+}
+
 model ListingView {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   productId String   @map("product_id") @db.Uuid

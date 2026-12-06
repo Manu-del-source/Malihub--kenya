@@ -1,3 +1,4 @@
+import { isDemoListing } from "@/lib/catalog/demo-listings";
 import type { UserRole } from "@prisma/client";
 import { isAdministratorRole } from "@/lib/auth";
 
@@ -25,6 +26,7 @@ export function isPublicListingStatus(status: string): boolean {
 export function canViewListing(
   listing: {
     status: string;
+    slug?: string;
     ownerId: string;
     ownerRole?: UserRole;
     seller?: { verificationStatus?: string } | null;
@@ -34,6 +36,8 @@ export function canViewListing(
   const isOwnerOrAdmin = Boolean(
     viewer && (viewer.id === listing.ownerId || isAdministratorRole(viewer.role))
   );
+
+  if (isDemoListing(listing.slug)) return isOwnerOrAdmin;
 
   const isPublicAdminManagedListing =
     isPublicListingStatus(listing.status) &&

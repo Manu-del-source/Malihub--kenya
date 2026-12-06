@@ -4,7 +4,7 @@ import { MarketplaceBrowser } from "@/components/marketplace/marketplace-browser
 
 export const metadata: Metadata = {
   title: "Marketplace",
-  description: "Browse, search and filter listings across all 47 Kenyan counties.",
+  description: "Shop products from verified Kenyan sellers. Browse electronics, fashion, footwear, furniture and home essentials, compare prices and find products near you.",
   alternates: { canonical: "/marketplace" },
 };
 

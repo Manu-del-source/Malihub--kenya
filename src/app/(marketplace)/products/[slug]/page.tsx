@@ -4,6 +4,7 @@ import { ProductDetail } from "@/components/marketplace/product-detail";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewListing } from "@/lib/listing-visibility";
 import { getListingBySlug } from "@/services/search-service";
+import { isDemoListing } from "@/lib/catalog/demo-listings";
 import { productDetailPath } from "@/utils";
 
 /**
@@ -27,6 +28,8 @@ export async function generateMetadata({
 
   return {
     title: product.title,
+    alternates: { canonical: productDetailPath(product.slug) },
+    ...(isDemoListing(product.slug) || product.status !== "ACTIVE" ? { robots: { index: false, follow: false } } : {}),
     description: product.description.slice(0, 160),
     openGraph: {
       title: product.title,

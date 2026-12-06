@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
+import { verifySameOrigin } from "@/lib/csrf";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -18,20 +20,35 @@ export async function POST(request: NextRequest) {
   if (request.cookies.get("mh_consent")?.value !== "all") {
     return new NextResponse(null, { status: 204 });
   }
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+  const csrf = verifySameOrigin(request);
+  if (csrf) return csrf;
   if (request.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "Invalid site" }, { status: 403 });
   if (Number(request.headers.get("content-length") ?? 0) > 2048) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
 
+  // Bound writes independently of the caller-controlled visitor ID.
+  // Only the platform-provided address is used, and it is never persisted.
+  try {
+    const source = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const [sourceLimit, globalLimit] = await Promise.all([
+      rateLimit.analyticsSource(createHash("sha256").update(source).digest("hex")), rateLimit.analyticsGlobal(),
+    ]);
+    if (!sourceLimit.success || !globalLimit.success) return new NextResponse(null, { status: 429 });
+  } catch {
+    return new NextResponse(null, { status: 503 });
+  }
   let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+  try {
+    const raw = await request.text();
+    if (Buffer.byteLength(raw, "utf8") > 2048) return new NextResponse(null, { status: 413 });
+    body = JSON.parse(raw);
+  } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid event" }, { status: 400 });
   const input = body as Record<string, unknown>;
   const visitorId = typeof input.visitorId === "string" ? input.visitorId : "";
   const eventName = typeof input.eventName === "string" ? input.eventName : "";
   const pagePath = typeof input.pagePath === "string" ? input.pagePath : "";
-  if (!/^[0-9a-f-]{36}$/i.test(visitorId) || !ALLOWED_EVENTS.has(eventName)) return NextResponse.json({ error: "Invalid event" }, { status: 400 });
-  if (!pagePath.startsWith("/") || pagePath.startsWith("//") || pagePath.length > 300) return NextResponse.json({ error: "Invalid page path" }, { status: 400 });
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(visitorId) || !ALLOWED_EVENTS.has(eventName)) return NextResponse.json({ error: "Invalid event" }, { status: 400 });
+  if (!pagePath.startsWith("/") || pagePath.startsWith("//") || pagePath.startsWith("/admin") || pagePath.length > 300) return NextResponse.json({ error: "Invalid page path" }, { status: 400 });
 
   const visitorHash = createHash("sha256").update(visitorId).digest("hex");
   const recentCount = await prisma.siteAnalyticsEvent.count({ where: { visitorHash, createdAt: { gte: new Date(Date.now() - 60_000) } } });

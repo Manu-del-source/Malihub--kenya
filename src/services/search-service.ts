@@ -1,4 +1,5 @@
 import "server-only";
+import { NON_DEMO_LISTING } from "@/lib/catalog/demo-listings";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { SearchParamsInput } from "@/lib/validations/listing";
@@ -67,6 +68,7 @@ export async function searchListings(
 
   const conditions: Prisma.Sql[] = [
     Prisma.sql`p.status = 'ACTIVE'`,
+    Prisma.sql`p.slug !~* '^seed[-[:space:]]'`,
     Prisma.sql`c.is_active = TRUE`,
     Prisma.sql`c.slug NOT IN ('vehicles', 'property')`,
     Prisma.sql`(EXISTS (SELECT 1 FROM sellers s WHERE s.id = p.seller_id AND s.verification_status = 'VERIFIED') OR EXISTS (SELECT 1 FROM users u WHERE u.id = p.owner_id AND u.role IN ('ADMIN', 'SUPER_ADMIN')))`,
@@ -155,7 +157,7 @@ export async function searchListings(
   const products = await withTransientReadRetry(() => prisma.product.findMany({
     // Re-check visibility when hydrating: a listing/seller may have changed
     // since the raw search query ran.
-    where: { id: { in: ids }, status: "ACTIVE", OR: [{ seller: { verificationStatus: "VERIFIED" } }, { owner: { role: { in: ["ADMIN", "SUPER_ADMIN"] } } }], category: { isActive: true, slug: { notIn: ["vehicles", "property"] } } },
+    where: { id: { in: ids }, status: "ACTIVE", ...NON_DEMO_LISTING, OR: [{ seller: { verificationStatus: "VERIFIED" } }, { owner: { role: { in: ["ADMIN", "SUPER_ADMIN"] } } }], category: { isActive: true, slug: { notIn: ["vehicles", "property"] } } },
     select: PUBLIC_PRODUCT_SELECT,
   }));
 
@@ -219,6 +221,7 @@ export async function getSimilarListings(productId: string, categoryId: string, 
     where: {
       id: { not: productId },
       status: "ACTIVE",
+      ...NON_DEMO_LISTING,
       category: { slug: { not: "vehicles" } },
       seller: { verificationStatus: "VERIFIED" },
       OR: [{ categoryId }, { county }],
@@ -241,7 +244,7 @@ export async function getSearchSuggestions(query: string, limit = 6) {
     FROM products p
     JOIN sellers s ON s.id = p.seller_id AND s.verification_status = 'VERIFIED'
     JOIN categories c ON c.id = p.category_id
-    WHERE p.status = 'ACTIVE' AND c.slug <> 'vehicles' AND p.title % ${query.trim()}
+    WHERE p.status = 'ACTIVE' AND p.slug !~* '^seed[-[:space:]]' AND c.slug <> 'vehicles' AND p.title % ${query.trim()}
     ORDER BY similarity(p.title, ${query.trim()}) DESC
     LIMIT ${limit}
   `;
@@ -253,7 +256,7 @@ export async function getSearchSuggestions(query: string, limit = 6) {
  * why the marketing page still uses editorial content instead. */
 export async function getTrendingSearchTerms(limit = 6) {
   const rows = await prisma.product.findMany({
-    where: { status: "ACTIVE", category: { slug: { not: "vehicles" } }, seller: { verificationStatus: "VERIFIED" } },
+    where: { status: "ACTIVE", ...NON_DEMO_LISTING, category: { slug: { not: "vehicles" } }, seller: { verificationStatus: "VERIFIED" } },
     orderBy: { viewCount: "desc" },
     take: limit,
     select: { title: true },

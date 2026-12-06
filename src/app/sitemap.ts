@@ -1,6 +1,8 @@
+import { NON_DEMO_LISTING } from "@/lib/catalog/demo-listings";
 import { logServerError } from "@/lib/safe-log";
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
+import { storefrontSlug } from "@/lib/catalog/storefront-slug";
 import { productDetailPath } from "@/utils";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.malihubke.online";
@@ -34,8 +36,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // once the database answers, and the failure is logged rather than swallowed.
   let categories: { slug: string }[] = [];
   let products: { slug: string; updatedAt: Date }[] = [];
+  let sellers: { id: string; businessName: string }[] = [];
   try {
-    [categories, products] = await Promise.all([
+    [categories, products, sellers] = await Promise.all([
       prisma.category.findMany({
         where: { isActive: true, slug: { notIn: ["vehicles", "property"] } },
         select: { slug: true },
@@ -43,6 +46,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       prisma.product.findMany({
         where: {
           status: "ACTIVE",
+          ...NON_DEMO_LISTING,
           category: { slug: { notIn: ["vehicles", "property"] } },
           OR: [
             { seller: { verificationStatus: "VERIFIED" } },
@@ -50,9 +54,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           ],
         },
         select: { slug: true, updatedAt: true },
-        take: 50000, // Sitemap protocol cap is 50k URLs per file
+        take: 45000, // Sitemap protocol cap is 50k URLs per file
         orderBy: { updatedAt: "desc" },
       }),
+      prisma.seller.findMany({ where: { verificationStatus: "VERIFIED", user: { isActive: true, isBanned: false }, products: { some: { status: "ACTIVE", ...NON_DEMO_LISTING } } }, select: { id: true, businessName: true }, take: 4000 }),
     ]);
   } catch (error) {
     logServerError("[sitemap] database unavailable — serving static routes only", error);
@@ -73,5 +78,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
   );
 
-  return [...staticRoutes, ...categoryRoutes, ...productRoutes];
+  return [...staticRoutes, ...categoryRoutes, ...productRoutes, ...sellers.map(seller => ({ url: `${BASE_URL}/sellers/${storefrontSlug(seller.businessName, seller.id)}`, changeFrequency: "weekly" as const }))].slice(0, 50000);
 }

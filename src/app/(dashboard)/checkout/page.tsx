@@ -7,6 +7,7 @@ import { CheckoutView } from "@/components/shell/buyer/checkout-view";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getCart } from "@/services/cart-service";
+import { estimateCountyDelivery } from "@/modules/orders/delivery-pricing";
 import { buildCheckoutSummary } from "@/lib/payments/checkout-summary";
 
 /**
@@ -56,6 +57,14 @@ export default async function CheckoutPage() {
   ]);
 
   const summary = buildCheckoutSummary(cart.items);
+  const deliveryQuotes = Object.fromEntries(addresses.map(address => {
+    if (!process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON) return [address.id, { feeCents: 0, separate: true }];
+    try {
+      return [address.id, { feeCents: estimateCountyDelivery(address.county).feeCents * summary.sellerCount, separate: false }];
+    } catch {
+      return [address.id, null];
+    }
+  }));
 
   if (summary.itemCount === 0) {
     return (
@@ -88,6 +97,7 @@ export default async function CheckoutPage() {
       <CheckoutView
         summary={summary}
         addresses={addresses}
+        deliveryQuotes={deliveryQuotes}
         initialAddressId={addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id ?? null}
       />
     </Container>

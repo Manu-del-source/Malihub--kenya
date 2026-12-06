@@ -80,12 +80,14 @@ import {
  *
  * ─── Response philosophy ──────────────────────────────────────────────────
  * Everything well-formed is ACKed with 200 — duplicates, unknown references,
- * mismatches, even verification failures — because the event row already
+ * mismatches and definitive verification failures — because the event row already
  * records what we need, the claim is conditional, and Paystack retries
  * anything non-200 (a 4xx/5xx here would burn retries on things that can
  * never change, except a genuine OUR-write-failure 500). 401 means the
  * signature did not verify; 400 means the body is not the documented shape.
- * Neither writes anything.
+ * Neither writes anything. A transient verification error returns 503, so
+ * Paystack may redeliver it; only an identical FAILED event may be reclaimed
+ * after authoritative verification succeeds.
  */
 
 export type PaystackWebhookOutcome =
@@ -106,7 +108,7 @@ export type PaystackWebhookOutcome =
    * success (unreachable, or reports a different status/amount/reference).
    * Recorded + audited, and NEVER settled.
    */
-  | { kind: "verification_failed"; reason: string }
+  | { kind: "verification_failed"; reason: string; retryable?: boolean }
   /**
    * Well-formed but already superseded — the payment was already terminal or
    * a sibling attempt already settled the order. The event is still recorded;
@@ -430,7 +432,10 @@ export async function handlePaystackWebhook(
       redactedPayload,
       processingStatus: "FAILED",
     });
-    if (!recorded) return recoveredDuplicate(db, payment.id);
+    if (!recorded) {
+      await recoveredDuplicate(db, payment.id);
+      return { kind: "verification_failed", reason: "provider verification error", retryable: true };
+    }
     // Never persist a provider/transport exception message: it can contain
     // request headers, credentials or payer details.
     const reason = "provider verification error";
@@ -451,7 +456,7 @@ export async function handlePaystackWebhook(
         source: "paystack:webhook",
       },
     }).catch(() => undefined);
-    return { kind: "verification_failed", reason };
+    return { kind: "verification_failed", reason, retryable: true };
   }
 
   if (
@@ -510,20 +515,27 @@ export async function handlePaystackWebhook(
   try {
     txOutcome = await db.$transaction<TxOutcome>(async (tx) => {
       // The idempotency primitive: the (provider, providerEventId) unique
-      // constraint. A redelivery hits P2002 on this insert and rolls back
+      // constraint. A verified identical FAILED event may be reclaimed once;
+      // other redeliveries hit P2002 on this insert and roll back
       // BEFORE any claim runs — the database, not application memory, is the
       // guarantee that callback #2 and callback #3 have no second effect.
-      await tx.paymentEvent.create({
-        data: {
-          paymentId: payment.id,
-          provider: "PAYSTACK",
-          providerEventId,
-          eventType: event,
-          payloadHash,
-          rawPayload: redactedPayload as Prisma.InputJsonValue,
-          processingStatus: "RECEIVED",
-        },
+      const reclaimed = await tx.paymentEvent.updateMany({
+        where: { provider: "PAYSTACK", providerEventId, paymentId: payment.id, payloadHash, processingStatus: "FAILED" },
+        data: { processingStatus: "RECEIVED", processedAt: null },
       });
+      if (reclaimed.count === 0) {
+        await tx.paymentEvent.create({
+          data: {
+            paymentId: payment.id,
+            provider: "PAYSTACK",
+            providerEventId,
+            eventType: event,
+            payloadHash,
+            rawPayload: redactedPayload as Prisma.InputJsonValue,
+            processingStatus: "RECEIVED",
+          },
+        });
+      }
 
       const claim = await claimPaymentSuccess(
         tx,

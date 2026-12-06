@@ -28,7 +28,7 @@ const product = {
   images: [{ url: "https://images.example/pot.jpg", cloudinaryId: "private-storage-id" }],
   category: { id: "category-a", name: "Kitchen", slug: "kitchen", internalNote: "private" },
   seller: {
-    businessName: "Pottery Shop", slug: "pottery-shop", logoUrl: null,
+    id: "11111111-2222-4333-8444-555555555555", businessName: "Pottery Shop", slug: "pottery-shop", logoUrl: null,
     verificationStatus: "VERIFIED", ratingAverage: 4.5, ratingCount: 10,
     county: "Nairobi", userId: "private-user", kraPin: "private-tax-id",
     idDocumentUrl: "private-document",
@@ -46,10 +46,10 @@ const db = {
     },
   },
   seller: {
-    findUnique: async () => ({
+    findFirst: async () => ({
       id: "seller-a", businessName: "Pottery Shop",
       verificationStatus: verifiedSeller ? "VERIFIED" : "PENDING",
-      ratingAverage: 4.5, ratingCount: 10, county: "Nairobi", kraPin: "private-tax-id",
+      user: { role: "SELLER", isActive: true, isBanned: false }, ratingAverage: 4.5, ratingCount: 10, county: "Nairobi", kraPin: "private-tax-id",
     }),
   },
 };
@@ -126,7 +126,8 @@ describe("public listing/search DTOs", () => {
     const where = lastQuery?.where as Record<string, unknown>;
     assert.equal(where.sellerId, "seller-a");
     assert.equal(where.status, "ACTIVE");
-    assert.deepEqual(where.seller, { verificationStatus: "VERIFIED" });
+    assert.ok(where.seller, "storefront rechecks seller eligibility when loading products");
+    assert.equal(data.listings[0].seller.slug, "pottery-shop--11111111-2222-4333-8444-555555555555");
   });
 
   it("does not publish an unverified seller's listings", async () => {

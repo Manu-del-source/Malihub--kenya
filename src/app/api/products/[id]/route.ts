@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PUBLIC_PRODUCT_SELECT, toPublicProduct } from "@/lib/catalog/public-product";
 import { verifySameOrigin } from "@/lib/csrf";
+import { isDemoListing } from "@/lib/catalog/demo-listings";
 import { canViewListing, isPublicListingStatus } from "@/lib/listing-visibility";
 import { listingSchema } from "@/lib/validations/listing";
 import { updateListing, deleteListing, ListingServiceError } from "@/services/listing-service";
@@ -35,7 +36,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     // from verified sellers or admin-owned catalogue entries. Resolve the
     // viewer only for unpublished or otherwise private listings.
     const publicListing =
-      isPublicListingStatus(product.status) &&
+      !isDemoListing(product.slug) && isPublicListingStatus(product.status) &&
       (product.seller.verificationStatus === "VERIFIED" ||
         product.owner.role === "ADMIN" ||
         product.owner.role === "SUPER_ADMIN");

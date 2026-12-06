@@ -1,4 +1,7 @@
 import "server-only";
+import { isDemoListing } from "@/lib/catalog/demo-listings";
+import { classifySupplierAvailability } from "@/lib/dropshipping/availability";
+import { estimateCountyDelivery } from "./delivery-pricing";
 
 import { customAlphabet } from "nanoid";
 import type { OrderStatus, Prisma, PrismaClient } from "@prisma/client";
@@ -216,6 +219,8 @@ export type CheckoutResult = {
     status: OrderStatus;
     subtotalCents: number;
     totalCents: number;
+    deliveryFeeCents: number;
+    deliveryFeeStatus: string;
   }>;
 };
 
@@ -252,9 +257,13 @@ export async function checkoutCart(
     throw new OrderError("Your cart is empty.", "empty_cart");
   }
 
-  // Delivery pricing is intentionally disabled while checkout is being tested.
-  // Keep the saved destination on the order, but do not invent or charge a fee.
-  const deliveryFeeCents = 0;
+  // Where a county tariff is configured, apply it once per seller order.
+  // Otherwise delivery is explicitly arranged separately (never invent a fee).
+  let deliveryFeeCents = 0;
+  if (delivery && process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON) {
+    try { deliveryFeeCents = estimateCountyDelivery(delivery.county).feeCents; }
+    catch (error) { throw new OrderError(error instanceof Error ? error.message : "Delivery is unavailable.", "unavailable"); }
+  }
 
   for (const row of cartRows) {
     if (!Number.isInteger(row.quantity) || row.quantity < 1) {
@@ -269,6 +278,7 @@ export async function checkoutCart(
       id: true,
       sellerId: true,
       status: true,
+      slug: true,
       quantity: true,
       title: true,
       supplierProductId: true,
@@ -284,7 +294,7 @@ export async function checkoutCart(
     if (!product) {
       throw new OrderError("A listing in your cart no longer exists.", "unavailable");
     }
-    if (product.status !== "ACTIVE") {
+    if (product.status !== "ACTIVE" || isDemoListing(product.slug)) {
       throw new OrderError(`"${product.title}" is no longer available.`, "unavailable");
     }
     if (row.quantity > product.quantity) {
@@ -380,14 +390,33 @@ export async function checkoutCart(
           const fresh = await tx.product.findUnique({
             where: { id: item.productId },
             select: {
+              slug: true,
               priceCents: true,
               priceTiers: { orderBy: { minQuantity: "asc" }, select: { minQuantity: true, unitPriceCents: true } },
               supplierProductId: true,
-              supplierProduct: { select: { title: true, sku: true } },
+              supplierProduct: { select: { title: true, sku: true, approvalStatus: true, isActive: true, stockStatus: true, availableQuantity: true, stockVerifiedAt: true, lastSyncedAt: true, supplier: { select: { status: true } } } },
             },
           });
           if (!fresh) throw new OrderError("A listing in your cart no longer exists.", "unavailable");
 
+          if (isDemoListing(fresh.slug)) throw new OrderError("Demo products cannot be purchased.", "unavailable");
+          if (fresh.supplierProductId) {
+            const supplier = fresh.supplierProduct;
+            if (!supplier) throw new OrderError("Supplier availability could not be confirmed.", "unavailable");
+            const availability = classifySupplierAvailability({
+              supplierStatus: supplier.supplier.status,
+              approvalStatus: supplier.approvalStatus,
+              isActive: supplier.isActive,
+              stockStatus: supplier.stockStatus,
+              availableQuantity: supplier.availableQuantity,
+              stockVerifiedAt: supplier.stockVerifiedAt,
+              lastSyncedAt: supplier.lastSyncedAt,
+              maxAgeHours: 48,
+            });
+            if (!["AVAILABLE", "LIMITED"].includes(availability.level) || supplier.availableQuantity === null || supplier.availableQuantity < item.quantity) {
+              throw new OrderError("Supplier stock needs confirmation before checkout. Please contact support.", "unavailable");
+            }
+          }
           const unitPriceCents = getUnitPriceCents(fresh.priceCents, fresh.priceTiers ?? [], item.quantity);
           const lineTotal = unitPriceCents * item.quantity;
           subtotalCents += lineTotal;
@@ -414,7 +443,7 @@ export async function checkoutCart(
             // Delivery is a server-calculated, buyer-accepted snapshot.
             // Platform/payment fees are handled separately by settlement.
             deliveryFeeCents,
-            deliveryFeeStatus: "ESTIMATED",
+            deliveryFeeStatus: process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON && delivery ? "CONFIRMED" : "ESTIMATED",
             totalCents: subtotalCents + deliveryFeeCents,
             ...(delivery
               ? { deliveryCounty: delivery.county, deliveryAddress: delivery.address }

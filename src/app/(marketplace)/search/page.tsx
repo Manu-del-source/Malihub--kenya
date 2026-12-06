@@ -3,8 +3,10 @@ import { Container } from "@/components/ui/container";
 import { MarketplaceBrowser } from "@/components/marketplace/marketplace-browser";
 
 export const metadata: Metadata = {
-  title: "Marketplace",
-  description: "Search and filter listings across all 47 Kenyan counties.",
+  title: "Search products",
+  description: "Find products from verified sellers across Kenya. Compare prices, browse categories and filter local listings on MaliHub Kenya.",
+  alternates: { canonical: "/marketplace" },
+  robots: { index: false, follow: true },
 };
 
 type SearchPageProps = {

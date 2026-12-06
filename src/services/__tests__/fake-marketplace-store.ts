@@ -153,6 +153,8 @@ export type OrderRow = {
   sellerId: string;
   status: string;
   subtotalCents: number;
+  deliveryFeeCents?: number;
+  deliveryFeeStatus?: string;
   totalCents: number;
   deliveredAt: Date | null;
   createdAt: Date;
@@ -596,7 +598,7 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
     return {
       ...product,
       supplierProduct: supplierProduct
-        ? { id: supplierProduct.id, title: supplierProduct.title, sku: supplierProduct.sku ?? null }
+        ? { ...supplierProduct, supplier: tables.suppliers.get(supplierProduct.supplierId) ?? null }
         : null,
     };
   }
@@ -1327,6 +1329,8 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
           sellerId: String(data.sellerId),
           status: String(data.status ?? "PENDING"),
           subtotalCents: Number(data.subtotalCents ?? 0),
+          deliveryFeeCents: Number(data.deliveryFeeCents ?? 0),
+          deliveryFeeStatus: String(data.deliveryFeeStatus ?? "ESTIMATED"),
           totalCents: Number(data.totalCents ?? 0),
           deliveredAt: data.deliveredAt instanceof Date ? data.deliveredAt : null,
           createdAt: new Date(),
@@ -1659,6 +1663,8 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
           if (typeof where.providerEventId === "string" && row.providerEventId !== where.providerEventId)
             continue;
           if (typeof where.paymentId === "string" && row.paymentId !== where.paymentId) continue;
+          if (typeof where.payloadHash === "string" && row.payloadHash !== where.payloadHash) continue;
+          if (typeof where.processingStatus === "string" && row.processingStatus !== where.processingStatus) continue;
           merge(row as unknown as Record<string, unknown>, args.data as Args);
           count++;
         }

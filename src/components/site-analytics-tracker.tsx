@@ -48,20 +48,31 @@ export function SiteAnalyticsTracker() {
     const onConsentChange = () => {
       if (readConsent() === "all") sendEvent("page_view");
     };
+    const onSearchSubmit = (event: Event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || form.dataset.analyticsEvent !== "search") return;
+      const input = form.querySelector<HTMLInputElement>('input[name="q"]');
+      const query = input?.value.trim().slice(0, 80);
+      if (query) sendEvent("search", { label: query });
+    };
     const onTrackedInteraction = (event: Event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const element = target.closest<HTMLElement>("[data-analytics-event]");
       const name = element?.dataset.analyticsEvent;
-      if (!name || !["search", "add_to_cart", "checkout_started", "interaction"].includes(name)) return;
+      if (!name || !["add_to_cart", "checkout_started", "interaction"].includes(name)) return;
       const label = element.dataset.analyticsLabel;
       sendEvent(name, label ? { label } : undefined);
     };
     window.addEventListener("malihub:cookie-consent", onConsentChange);
     document.addEventListener("click", onTrackedInteraction, true);
+    document.addEventListener("submit", onSearchSubmit, true);
+    const heartbeat = window.setInterval(() => sendEvent("heartbeat"), 60_000);
     return () => {
       window.removeEventListener("malihub:cookie-consent", onConsentChange);
       document.removeEventListener("click", onTrackedInteraction, true);
+      document.removeEventListener("submit", onSearchSubmit, true);
+      window.clearInterval(heartbeat);
     };
   }, []);
 

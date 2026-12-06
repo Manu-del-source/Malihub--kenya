@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/providers/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ConsentGatedAnalytics, CookieBanner } from "@/components/cookie-consent";
 import { SiteAnalyticsTracker } from "@/components/site-analytics-tracker";
+import { SeasonalExperience } from "@/components/seasonal-experience";
 import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import "./globals.css";
 
@@ -129,6 +130,7 @@ export default function RootLayout({
             {children}
             <PwaInstallPrompt />
             <SiteAnalyticsTracker />
+            <SeasonalExperience />
             <Toaster
               position="top-center"
               richColors

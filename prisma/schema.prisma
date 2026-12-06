@@ -2028,3 +2028,14 @@ model SupplierReturnRequest {
   @@index([orderId])
   @@map("supplier_return_requests")
 }
+
+
+/// One global, administrator-controlled seasonal storefront experience.
+model SiteExperienceSetting {
+  id        String   @id @default("global")
+  season    String   @default("none") @db.VarChar(32)
+  message   String?  @db.VarChar(120)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_experience_settings")
+}

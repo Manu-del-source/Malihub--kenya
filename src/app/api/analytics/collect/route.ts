@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     data: {
       visitorHash,
       eventName,
-      pagePath: pagePath.split("?")[0].slice(0, 300),
+      pagePath: (pagePath.split("?")[0] ?? "/").slice(0, 300),
       referrerHost,
       deviceType: deviceFromUserAgent(request.headers.get("user-agent") ?? ""),
       eventData: label ? { label } : undefined,

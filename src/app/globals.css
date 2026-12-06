@@ -478,3 +478,35 @@
     height: 1.2rem;
   }
 }
+
+
+/* Admin-controlled seasonal storefront accents. Core commerce colours remain legible. */
+html[data-seasonal-mode="christmas"] {
+  --primary: 145 43% 43%;
+  --primary-foreground: 0 0% 98%;
+  --ring: 145 43% 43%;
+  --gold: 0 76% 62%;
+  --accent: 0 34% 18%;
+}
+html[data-seasonal-mode="new-year"] {
+  --primary: 44 82% 58%;
+  --primary-foreground: 24 35% 8%;
+  --ring: 44 82% 58%;
+  --gold: 44 82% 68%;
+}
+html[data-seasonal-mode="eid"] {
+  --primary: 155 42% 48%;
+  --primary-foreground: 0 0% 98%;
+  --ring: 155 42% 48%;
+  --gold: 42 72% 62%;
+}
+html[data-seasonal-mode="black-friday"] {
+  --primary: 0 0% 92%;
+  --primary-foreground: 0 0% 8%;
+  --ring: 0 0% 92%;
+  --gold: 0 0% 78%;
+}
+.seasonal-ribbon {
+  background: linear-gradient(100deg, hsl(var(--primary) / .18), hsl(var(--gold) / .16));
+  border-bottom: 1px solid hsl(var(--primary) / .25);
+}

@@ -1,0 +1,58 @@
+import { createHash } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const ALLOWED_EVENTS = new Set(["page_view", "product_view", "search", "add_to_cart", "checkout_started", "interaction"]);
+
+function deviceFromUserAgent(value: string): string {
+  if (/tablet|ipad/i.test(value)) return "tablet";
+  if (/mobile|android|iphone/i.test(value)) return "mobile";
+  if (/windows|macintosh|linux|x11/i.test(value)) return "desktop";
+  return "unknown";
+}
+
+export async function POST(request: NextRequest) {
+  if (request.cookies.get("mh_consent")?.value !== "all") {
+    return new NextResponse(null, { status: 204 });
+  }
+  const origin = request.headers.get("origin");
+  if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+  if (request.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "Invalid site" }, { status: 403 });
+  if (Number(request.headers.get("content-length") ?? 0) > 2048) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+
+  let body: unknown;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid event" }, { status: 400 });
+  const input = body as Record<string, unknown>;
+  const visitorId = typeof input.visitorId === "string" ? input.visitorId : "";
+  const eventName = typeof input.eventName === "string" ? input.eventName : "";
+  const pagePath = typeof input.pagePath === "string" ? input.pagePath : "";
+  if (!/^[0-9a-f-]{36}$/i.test(visitorId) || !ALLOWED_EVENTS.has(eventName)) return NextResponse.json({ error: "Invalid event" }, { status: 400 });
+  if (!pagePath.startsWith("/") || pagePath.startsWith("//") || pagePath.length > 300) return NextResponse.json({ error: "Invalid page path" }, { status: 400 });
+
+  const visitorHash = createHash("sha256").update(visitorId).digest("hex");
+  const recentCount = await prisma.siteAnalyticsEvent.count({ where: { visitorHash, createdAt: { gte: new Date(Date.now() - 60_000) } } });
+  if (recentCount >= 60) return NextResponse.json({ ok: false }, { status: 429 });
+
+  let referrerHost: string | null = null;
+  if (typeof input.referrer === "string" && input.referrer) {
+    try { referrerHost = new URL(input.referrer).hostname.slice(0, 120); } catch { referrerHost = null; }
+  }
+  const rawData = input.data && typeof input.data === "object" ? input.data as Record<string, unknown> : {};
+  const label = typeof rawData.label === "string" ? rawData.label.replace(/[\\r\\n<>]/g, " ").slice(0, 80) : undefined;
+
+  await prisma.siteAnalyticsEvent.create({
+    data: {
+      visitorHash,
+      eventName,
+      pagePath: pagePath.split("?")[0].slice(0, 300),
+      referrerHost,
+      deviceType: deviceFromUserAgent(request.headers.get("user-agent") ?? ""),
+      eventData: label ? { label } : undefined,
+    },
+  });
+  return NextResponse.json({ ok: true }, { status: 202 });
+}

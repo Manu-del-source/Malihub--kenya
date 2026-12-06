@@ -392,7 +392,7 @@ export function CheckoutView({ summary, addresses, initialAddressId }: CheckoutV
               <Button
                 type="button"
                 className="mt-5 w-full"
-                onClick={() => void handlePay()}
+                onClick={() => void handlePay()} data-analytics-event="checkout_started"
                 disabled={blockedByStock || summary.totalCents <= 0 || !paystackReady || !selectedAddressId}
               >
                 {paystackReady

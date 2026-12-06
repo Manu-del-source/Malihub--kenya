@@ -13,6 +13,7 @@ import {
   Boxes,
   Handshake,
   BarChart3,
+  Activity,
 } from "lucide-react";
 import { cn } from "@/utils";
 
@@ -33,6 +34,7 @@ const ADMIN_SECTIONS = [
   { label: "Listings", href: "/admin/listings", icon: Tags },
   { label: "Orders", href: "/admin/orders", icon: ShoppingCart },
   { label: "Revenue", href: "/admin/reports", icon: BarChart3 },
+  { label: "Analytics", href: "/admin/analytics", icon: Activity },
   { label: "Dropshipping", href: "/admin/dropshipping", icon: Boxes },
   { label: "Private sourcing", href: "/admin/private-sourcing", icon: Store },
   { label: "Supplier enquiries", href: "/admin/supplier-enquiries", icon: Handshake },

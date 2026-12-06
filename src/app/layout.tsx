@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ConsentGatedAnalytics, CookieBanner } from "@/components/cookie-consent";
+import { SiteAnalyticsTracker } from "@/components/site-analytics-tracker";
 import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import "./globals.css";
 
@@ -127,6 +128,7 @@ export default function RootLayout({
           <QueryProvider>
             {children}
             <PwaInstallPrompt />
+            <SiteAnalyticsTracker />
             <Toaster
               position="top-center"
               richColors

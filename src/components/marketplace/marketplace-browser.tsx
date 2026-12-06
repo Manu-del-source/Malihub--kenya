@@ -87,7 +87,7 @@ export async function MarketplaceBrowser({
             </p>
           </div>
         )}
-        <form action="/marketplace" method="get" role="search" className={categoryLanding ? "bg-card px-3 pb-3 pt-2 sm:px-5 sm:pb-4" : "border-t border-foreground/10 bg-card p-3 sm:p-4"}>
+        <form action="/marketplace" method="get" role="search" data-analytics-event="search" className={categoryLanding ? "bg-card px-3 pb-3 pt-2 sm:px-5 sm:pb-4" : "border-t border-foreground/10 bg-card p-3 sm:p-4"}>
           <div className="flex gap-2">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Search products</span>

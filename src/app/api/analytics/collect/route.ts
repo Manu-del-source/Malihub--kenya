@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ALLOWED_EVENTS = new Set(["page_view", "product_view", "search", "add_to_cart", "checkout_started", "interaction"]);
+const ALLOWED_EVENTS = new Set(["page_view", "product_view", "search", "add_to_cart", "checkout_started", "interaction", "heartbeat"]);
 
 function deviceFromUserAgent(value: string): string {
   if (/tablet|ipad/i.test(value)) return "tablet";

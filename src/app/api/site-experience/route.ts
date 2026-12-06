@@ -17,7 +17,7 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (!origin || origin !== request.nextUrl.origin) {
     return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
   }
 

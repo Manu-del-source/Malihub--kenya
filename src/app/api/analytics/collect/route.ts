@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     try { referrerHost = new URL(input.referrer).hostname.slice(0, 120); } catch { referrerHost = null; }
   }
   const rawData = input.data && typeof input.data === "object" ? input.data as Record<string, unknown> : {};
-  const label = typeof rawData.label === "string" ? rawData.label.replace(/[\\r\\n<>]/g, " ").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]").replace(/(?:\\+?\\d[\\d .()-]{7,}\\d)/g, "[number]").slice(0, 80) : undefined;
+  const label = typeof rawData.label === "string" ? rawData.label.replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ").replaceAll("<", " ").replaceAll(">", " ").replace(new RegExp("[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}", "gi"), "[email]").replace(new RegExp("[0-9+(). -]{9,}", "g"), "[number]").slice(0, 80) : undefined;
 
   await prisma.siteAnalyticsEvent.create({
     data: {

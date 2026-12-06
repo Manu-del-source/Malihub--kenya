@@ -84,7 +84,7 @@ export function PaystackPaySection({
   const amountCents = snapshot?.payment?.amountCents ?? order.totalCents;
   const reference = snapshot?.payment?.customerReference ?? null;
   const payLocked =
-    payment.phase === "initiating" || payment.phase === "awaiting" || payment.phase === "succeeded";
+    payment.phase === "initiating" || payment.phase === "awaiting" || payment.phase === "succeeded" || Boolean(snapshot?.awaitingConfirmation);
 
   function handleSubmit() {
     if (disabled || payment.isBusy || payLocked) return;
@@ -100,7 +100,8 @@ export function PaystackPaySection({
 
   const buttonLabel = (() => {
     if (payment.phase === "initiating") return "Starting payment…";
-    if (payment.phase === "awaiting") return "Waiting for Paystack…";
+    if (payment.phase === "awaiting") return "Checking payment…";
+    if (payLocked) return "Payment pending";
     if (payment.phase === "failed" || payment.phase === "timed_out") return "Continue payment";
     return `Pay ${formatKes(amountCents)} securely`;
   })();
@@ -124,6 +125,8 @@ export function PaystackPaySection({
         Order <span className="font-mono">{order.orderNumber}</span>
         {order.sellerName ? ` · ${order.sellerName}` : ""} · Powered by {PAYSTACK.label}
       </p>
+
+      {payment.phase !== "succeeded" && <p className="mt-4 text-2xl font-semibold tabular-nums text-foreground">{formatKes(amountCents)}</p>}
 
       {payment.phase === "succeeded" ? (
         <div className="mt-4 rounded-xl border border-success/40 bg-success/10 p-4">
@@ -220,7 +223,6 @@ export function PaystackPaySection({
           {!payLocked && (
             <fieldset className="mt-5 space-y-3" disabled={disabled || payment.isBusy}>
               <legend className="text-sm font-semibold">Choose payment method</legend>
-              <p className="text-2xl font-semibold tabular-nums text-foreground">{formatKes(amountCents)}</p>
               <div className="grid grid-cols-3 gap-2">
                 {([
                   ["mpesa", "M-Pesa"],
@@ -258,11 +260,17 @@ export function PaystackPaySection({
               onClick={handleSubmit}
               disabled={disabled || payment.isBusy || payLocked}
             >
-              {payment.isBusy || payLocked ? (
+              {payment.isBusy || payment.phase === "initiating" || payment.phase === "awaiting" ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : null}
               {buttonLabel}
             </Button>
+            {payLocked && snapshot?.hostedCheckoutAvailable && !payment.hostedOpen && payment.phase !== "initiating" && (
+              <Button type="button" variant="outline" className="w-full sm:w-auto"
+                onClick={() => void payment.pay({ channel: "card" })} disabled={disabled || payment.isBusy}>
+                Resume secure checkout
+              </Button>
+            )}
             {(payment.phase === "awaiting" || payment.phase === "timed_out" || payment.phase === "failed") && (
               <Button
                 type="button"
@@ -271,7 +279,7 @@ export function PaystackPaySection({
                 onClick={() => void payment.checkNow()}
                 disabled={payment.isBusy}
               >
-                <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
+                <RefreshCw className={payment.isBusy ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden />
                 Check status
               </Button>
             )}

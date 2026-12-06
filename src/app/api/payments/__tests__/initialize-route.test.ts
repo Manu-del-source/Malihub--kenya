@@ -12,6 +12,8 @@ let existing: { customerReference: string; metadata: unknown; status?: string } 
 let createData: Record<string, unknown> | null = null;
 let providerBody: Record<string, unknown> | null = null;
 let providerReject = false;
+let providerTimeout = false;
+let providerCalls = 0;
 let providerBadUrl = false;
 let providerAccessCode = "synthetic_access_code";
 const originalFetch = globalThis.fetch;
@@ -68,9 +70,13 @@ beforeEach(() => {
   createData = null;
   providerBody = null;
   providerReject = false;
+  providerTimeout = false;
+  providerCalls = 0;
   providerBadUrl = false;
   providerAccessCode = "synthetic_access_code";
   globalThis.fetch = (async (url, init) => {
+    providerCalls++;
+    if (providerTimeout) throw new Error("simulated network timeout");
     providerBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
     if (String(url).endsWith("/charge") && !providerReject) {
       return Response.json({ status: true, data: { reference: providerBody.reference, status: "pay_offline", payer: FAKE_PRIVATE } });
@@ -131,9 +137,23 @@ describe("Paystack initialization boundary", () => {
   it("reuses an active wallet payment even when the buyer selects a different channel", async () => {
     existing = { customerReference: "MH-EXISTING", metadata: { paystack: { flow: "wallet", initialization: "unknown" } } };
     const response = await route.POST(request({ orderId: ORDER_ID, channel: "card" }));
-    assert.deepEqual((await response.json()).data, { mode: "wallet", reference: "MH-EXISTING", reused: true });
+    assert.deepEqual((await response.json()).data, { mode: "wallet", reference: "MH-EXISTING", reused: true, confirmation: "unknown" });
     assert.equal(providerBody, null);
     assert.equal(createData, null);
+  });
+
+  it("returns an unconfirmed wallet reference on timeout and never sends another charge for that active attempt", async () => {
+    providerTimeout = true;
+    const response = await route.POST(request({ orderId: ORDER_ID, channel: "mpesa", phone: "0712345678" }));
+    assert.equal(response.status, 202);
+    const result = (await response.json()).data;
+    assert.equal(result.confirmation, "unknown");
+    assert.equal(result.reference, createData?.customerReference);
+    assert.equal(providerCalls, 1);
+    existing = { customerReference: result.reference, metadata: { paystack: { flow: "wallet", initialization: "unknown" } } };
+    const again = await route.POST(request({ orderId: ORDER_ID, channel: "airtel", phone: "0712345678" }));
+    assert.equal((await again.json()).data.reference, result.reference);
+    assert.equal(providerCalls, 1);
   });
 
   it("does not collect again if payment succeeded before the order transition", async () => {

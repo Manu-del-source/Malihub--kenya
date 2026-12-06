@@ -11,6 +11,11 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
  */
 export const PAYSTACK_API_URL = "https://api.paystack.co";
 export const PAYSTACK_DEFAULT_TIMEOUT_MS = 15_000;
+// Mobile money initiation can wait for the network/operator before replying.
+export const PAYSTACK_WALLET_MIN_TIMEOUT_MS = 30_000;
+export const PAYSTACK_WALLET_APPROVAL_WINDOW_MS = 180_000;
+// Account for the maximum configured initiation timeout (60 seconds).
+export const PAYSTACK_WALLET_GRACE_MS = PAYSTACK_WALLET_APPROVAL_WINDOW_MS + 60_000;
 
 export type PaystackConfigSource = {
   PAYSTACK_SECRET_KEY?: string;
@@ -135,6 +140,8 @@ export type PaystackClient = {
     cardOnly?: boolean;
   }): Promise<PaystackInitializeResult>;
   verifyTransaction(reference: string): Promise<PaystackVerifiedTransaction>;
+  /** Read-only charge lookup for wallet recovery; not a second charge. */
+  checkPendingCharge?(reference: string): Promise<{ reference: string; status: string; amount: number; currency: string }>;
 };
 
 type PaystackCollectionClient = PaystackClient & {
@@ -168,9 +175,9 @@ export type PaystackWebhookData = {
 };
 
 export function createPaystackClient(config: PaystackConfig): PaystackCollectionClient {
-  async function request<T>(path: string, init: RequestInit): Promise<T> {
+  async function request<T>(path: string, init: RequestInit, timeoutMs = config.timeoutMs): Promise<T> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(`${PAYSTACK_API_URL}${path}`, {
         ...init,
@@ -188,6 +195,9 @@ export function createPaystackClient(config: PaystackConfig): PaystackCollection
         envelope = (await response.json()) as ApiEnvelope<T>;
       } catch {
         throw new PaystackClientError("Paystack returned an invalid response.", "invalid_response", response.status);
+      }
+      if (response.status === 429 || response.status >= 500) {
+        throw new PaystackClientError("Paystack is temporarily unavailable.", "unavailable", response.status);
       }
       if (!response.ok || envelope.status !== true || envelope.data == null) {
         throw new PaystackClientError("Paystack did not accept the request.", "rejected", response.status);
@@ -252,11 +262,25 @@ export function createPaystackClient(config: PaystackConfig): PaystackCollection
           mobile_money: { phone: input.phone, provider: input.provider },
           ...(input.metadata ? { metadata: input.metadata } : {}),
         }),
-      });
+      }, Math.max(config.timeoutMs, PAYSTACK_WALLET_MIN_TIMEOUT_MS));
       if (data.reference !== input.reference || typeof data.status !== "string") {
         throw new PaystackClientError("Paystack returned invalid charge details.", "invalid_response");
       }
       // An immediate success response is still not settlement proof.
+      return data;
+    },
+
+    async checkPendingCharge(reference) {
+      if (!isPaystackReference(reference)) {
+        throw new PaystackClientError("Invalid transaction reference.", "invalid_response");
+      }
+      const data = await request<{ reference: string; status: string; amount: number; currency: string }>(
+        `/charge/${encodeURIComponent(reference)}`, { method: "GET" }
+      );
+      if (data.reference !== reference || typeof data.status !== "string" ||
+          !Number.isSafeInteger(data.amount) || typeof data.currency !== "string") {
+        throw new PaystackClientError("Invalid charge status response.", "invalid_response");
+      }
       return data;
     },
 

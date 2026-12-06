@@ -451,6 +451,8 @@ describe("6 — attempt cap", () => {
     assert.equal(snapshot!.attempts.used, 5);
     assert.equal(snapshot!.awaitingConfirmation, true);
     assert.equal(snapshot!.canInitiate, true, "joining the live attempt is never capped");
+    assert.equal(snapshot!.hostedCheckoutAvailable, true);
+    assert.equal(JSON.stringify(snapshot).includes("ac-test"), false, "access code stays server-side");
   });
 });
 

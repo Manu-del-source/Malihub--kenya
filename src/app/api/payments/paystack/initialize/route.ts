@@ -40,6 +40,8 @@ import {
  * for the same money. The webhook and verify endpoint — not this route —
  * decide payment.
  */
+export const maxDuration = 90;
+
 export async function POST(request: NextRequest) {
   const csrf = verifySameOrigin(request);
   if (csrf) return csrf;
@@ -117,9 +119,9 @@ export async function POST(request: NextRequest) {
       });
       if (existing) {
         if (existing.status === "SUCCESS") return { kind: "already_paid" as const };
-        const meta = existing.metadata as { paystack?: { authorizationUrl?: string; accessCode?: string; flow?: string } } | null;
+        const meta = existing.metadata as { paystack?: { authorizationUrl?: string; accessCode?: string; flow?: string; initialization?: string } } | null;
         if (meta?.paystack?.flow === "wallet" && isPaystackReference(existing.customerReference)) {
-          return { kind: "wallet_existing" as const, reference: existing.customerReference };
+          return { kind: "wallet_existing" as const, reference: existing.customerReference, confirmation: meta.paystack.initialization === "accepted" ? "accepted" : "unknown" };
         }
         if (isPaystackAccessCode(meta?.paystack?.accessCode) && isPaystackReference(existing.customerReference)) {
           return { kind: "existing" as const, accessCode: meta.paystack.accessCode, reference: existing.customerReference };
@@ -169,7 +171,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "This order has reached its payment attempt limit. Contact support before trying again.", code: "payment_attempt_limit" }, { status: 409 });
     }
     if (reservation.kind === "wallet_existing") {
-      return NextResponse.json({ success: true, data: { mode: "wallet", reference: reservation.reference, reused: true } });
+      return NextResponse.json({ success: true, data: { mode: "wallet", reference: reservation.reference, reused: true, confirmation: reservation.confirmation } });
     }
     if (reservation.kind === "existing") {
       return NextResponse.json({ success: true, data: { accessCode: reservation.accessCode, reference: reservation.reference, reused: true } });
@@ -194,9 +196,9 @@ export async function POST(request: NextRequest) {
         });
         await prisma.payment.updateMany({
           where: { id: paymentId, status: "PENDING" },
-          data: { status: "PROCESSING", metadata: { paystack: { flow: "wallet", initialization: "accepted" } } },
+          data: { status: "PROCESSING", metadata: { paystack: { flow: "wallet", initialization: charge.status === "pay_offline" ? "accepted" : "unknown" } } },
         });
-        return NextResponse.json({ success: true, data: { mode: "wallet", reference: charge.reference, reused: false } });
+        return NextResponse.json({ success: true, data: { mode: "wallet", reference: charge.reference, reused: false, confirmation: charge.status === "pay_offline" ? "accepted" : "unknown" } });
       }
       const initialized = await client.initializeTransaction({
         email: user.email,
@@ -241,6 +243,18 @@ export async function POST(request: NextRequest) {
         where: { id: paymentId, status: "PENDING" },
         data: { metadata: { paystack: { initialization: "unknown", ...(wallet ? { flow: "wallet" } : {}) } } },
       }).catch(() => undefined);
+      if (wallet) {
+        // A request timeout, refusal or malformed response is not proof of
+        // non-collection. Return the SAME reserved reference and poll it.
+        console.warn("[payments] Wallet initiation unconfirmed", {
+          paymentId, kind: error instanceof PaystackClientError ? error.kind : "internal",
+          status: error instanceof PaystackClientError ? error.status : undefined,
+        });
+        return NextResponse.json({
+          success: true,
+          data: { mode: "wallet", reference, reused: false, confirmation: "unknown" },
+        }, { status: 202 });
+      }
       if (error instanceof PaystackClientError) {
         const status = error.kind === "not_configured" ? 503 : error.kind === "rejected" ? 502 : 503;
         return NextResponse.json({ success: false, error: "Paystack could not start checkout. Check payment status before retrying.", code: "provider_unavailable" }, { status });

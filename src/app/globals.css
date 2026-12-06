@@ -510,3 +510,5 @@ html[data-seasonal-mode="black-friday"] {
   background: linear-gradient(100deg, hsl(var(--primary) / .18), hsl(var(--gold) / .16));
   border-bottom: 1px solid hsl(var(--primary) / .25);
 }
+
+html[data-seasonal-mode]:not([data-seasonal-mode="none"]) body { padding-top: 2.25rem; }

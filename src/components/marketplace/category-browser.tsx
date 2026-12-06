@@ -1,9 +1,6 @@
-"use client";
-
 import Link from "next/link";
 import {
   Armchair,
-  ChevronRight,
   CookingPot,
   Footprints,
   Headphones,
@@ -33,53 +30,31 @@ const FALLBACK_CATEGORIES: LiveCategory[] = [
 ];
 
 export function CategoryBrowser({
-  activeCategories = [],
+  activeCategories, selected, query,
 }: {
-  activeCategories?: LiveCategory[];
+  activeCategories: LiveCategory[];
+  selected?: string;
+  query: string;
 }) {
-  const categories = activeCategories.length > 0
-    ? activeCategories
-    : FALLBACK_CATEGORIES;
-
+  const categories = activeCategories.length ? activeCategories : FALLBACK_CATEGORIES;
   return (
-    <section aria-label="Shop by category" className="overflow-hidden rounded-xl border border-foreground/10 bg-card sm:rounded-2xl">
-      <div className="border-b border-foreground/10 px-4 py-3 sm:px-5">
-        <h2 className="text-sm font-semibold text-foreground sm:text-base">
-          All categories
-        </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Choose a category to browse available products.
-        </p>
-      </div>
-
-      <nav aria-label="All product categories" className="divide-y divide-foreground/10">
-        {categories.map((category) => {
-          const Icon = CATEGORY_ICONS[category.slug as keyof typeof CATEGORY_ICONS] ?? Package;
-
-          return (
-            <Link
-              key={category.slug}
-              href={`/categories/${encodeURIComponent(category.slug)}`}
-              className="group flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-amber-400/5 focus-visible:bg-amber-400/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 sm:px-5"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-foreground/10 bg-background text-amber-400">
-                <Icon className="h-5 w-5" strokeWidth={1.7} aria-hidden />
-              </span>
-
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground group-hover:text-amber-400">
-                  {category.name}
-                </span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {category.count} {category.count === 1 ? "listing" : "listings"}
-                </span>
-              </span>
-
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-amber-400" aria-hidden />
-            </Link>
-          );
-        })}
-      </nav>
-    </section>
+    <nav aria-label="Departments" className="min-w-0 self-start rounded-xl border border-border bg-card p-1.5 sm:p-3">
+      <h2 className="px-1 py-2 text-xs font-semibold sm:text-base">Departments</h2>
+      {[{ slug: "", name: "All products" }, ...categories].map(({ slug, name }) => {
+        const params = new URLSearchParams(query);
+        if (slug) params.set("category", slug);
+        else params.delete("category");
+        const active = slug === (selected ?? "");
+        const Icon = CATEGORY_ICONS[slug as keyof typeof CATEGORY_ICONS] ?? Package;
+        return (
+          <Link key={slug} scroll={false} href={params.size ? `/marketplace?${params}` : "/marketplace"}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-xs sm:flex-row sm:justify-start sm:gap-3 sm:px-3 sm:text-left sm:text-sm ${active ? "bg-primary/15 font-semibold text-foreground" : "text-muted-foreground hover:bg-muted"}`}>
+            <Icon aria-hidden className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 break-words">{name}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

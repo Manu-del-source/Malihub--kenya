@@ -41,7 +41,7 @@ export function SiteAnalyticsTracker() {
 
   useEffect(() => {
     if (!pathname || pathname.startsWith("/admin") || readConsent() !== "all") return;
-    sendEvent(/^\\/(?:product|products|listing|listings)\\//.test(pathname) ? "product_view" : "page_view");
+    sendEvent(new RegExp("^/(?:product|products|listing|listings)/").test(pathname) ? "product_view" : "page_view");
   }, [pathname]);
 
   useEffect(() => {

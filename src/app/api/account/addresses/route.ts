@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { withAddressRls } from "@/lib/address-rls";
 import { verifySameOrigin } from "@/lib/csrf";
 import { KENYA_COUNTIES } from "@/lib/constants";
 
@@ -23,7 +23,7 @@ export async function GET() {
   const user = (await getCurrentUser())?.user;
   if (!user) return NextResponse.json({ success: false, error: "Sign in required." }, { status: 401 });
 
-  const addresses = await prisma.deliveryAddress.findMany({
+  const addresses = await withAddressRls(user.id, (tx) => tx.deliveryAddress.findMany({
     where: { userId: user.id },
     orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
     select: {
@@ -31,7 +31,7 @@ export async function GET() {
       subCounty: true, town: true, area: true, building: true, landmark: true,
       instructions: true, isDefault: true,
     },
-  });
+  }));
   return NextResponse.json({ success: true, data: addresses });
 }
 
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
   }
 
   const data = parsed.data;
-  const address = await prisma.$transaction(async (tx) => {
+  const address = await withAddressRls(user.id, async (tx) => {
     if (data.isDefault) {
       await tx.deliveryAddress.updateMany({ where: { userId: user.id, isDefault: true }, data: { isDefault: false, defaultKey: null } });
     }

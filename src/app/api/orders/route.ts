@@ -2,6 +2,7 @@ import { logServerError } from "@/lib/safe-log";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { withAddressRls } from "@/lib/address-rls";
 import { verifySameOrigin } from "@/lib/csrf";
 import { formatRetryAfter, rateLimit } from "@/lib/rate-limit";
 import { checkoutCart, listBuyerOrders, OrderError } from "@/services/order-service";
@@ -69,13 +70,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const savedAddress = await prisma.deliveryAddress.findFirst({
+    const savedAddress = await withAddressRls(user.id, (tx) => tx.deliveryAddress.findFirst({
       where: { id: addressId, userId: user.id },
       select: {
         recipientName: true, phone: true, county: true, subCounty: true, town: true,
         area: true, building: true, landmark: true, instructions: true,
       },
-    });
+    }));
     if (!savedAddress) {
       return NextResponse.json(
         { success: false, error: "That delivery address is no longer available. Choose another address.", code: "delivery_address_not_found" },

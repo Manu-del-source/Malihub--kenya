@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { withAddressRls } from "@/lib/address-rls";
 import { verifySameOrigin } from "@/lib/csrf";
 import { KENYA_COUNTIES } from "@/lib/constants";
 
@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   }
 
   const data = parsed.data;
-  const address = await prisma.$transaction(async (tx) => {
+  const address = await withAddressRls(user.id, async (tx) => {
     const owned = await tx.deliveryAddress.findFirst({ where: { id, userId: user.id }, select: { id: true } });
     if (!owned) return null;
     if (data.isDefault) {
@@ -61,7 +61,7 @@ export async function DELETE(request: NextRequest, context: Context) {
   if (!user) return NextResponse.json({ success: false, error: "Sign in required." }, { status: 401 });
 
   const { id } = await context.params;
-  const deleted = await prisma.$transaction(async (tx) => {
+  const deleted = await withAddressRls(user.id, async (tx) => {
     const owned = await tx.deliveryAddress.findFirst({ where: { id, userId: user.id } });
     if (!owned) return false;
     await tx.deliveryAddress.delete({ where: { id } });

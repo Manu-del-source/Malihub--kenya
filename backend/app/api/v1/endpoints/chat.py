@@ -29,6 +29,7 @@ import json
 import logging
 import re
 import time
+from collections import deque
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -53,9 +54,20 @@ CLOSE_PROTOCOL = 4003
 CLOSE_STALE = 4000
 CLOSE_FRAME_TOO_LARGE = 4009
 CLOSE_UNAUTHORIZED = 4401
-CLOSE_MAX_CHATS = 4008
+CLOSE_RATE_LIMITED = 4008
 
 MAX_PROTOCOL_VIOLATIONS = 3
+MAX_COMMANDS_PER_MINUTE = 120
+MAX_JOINS_PER_MINUTE = 30
+
+
+def _allow_command(events: deque[float], limit: int, now: float) -> bool:
+    while events and now - events[0] >= 60:
+        events.popleft()
+    if len(events) >= limit:
+        return False
+    events.append(now)
+    return True
 
 
 async def consume_ticket(ticket: str) -> str | None:
@@ -120,6 +132,8 @@ async def chat_websocket(websocket: WebSocket) -> None:
 
     last_typing_at: dict[str, float] = {}
     violations = 0
+    commands: deque[float] = deque()
+    joins: deque[float] = deque()
 
     async def send_event(event: dict) -> None:
         await websocket.send_json(event)
@@ -135,6 +149,10 @@ async def chat_websocket(websocket: WebSocket) -> None:
                 # connection as dead. The client's own pong timeout triggers
                 # its reconnect, and presence cleanup happens in `finally`.
                 await websocket.close(code=CLOSE_STALE, reason="stale")
+                break
+
+            if not _allow_command(commands, MAX_COMMANDS_PER_MINUTE, time.monotonic()):
+                await websocket.close(code=CLOSE_RATE_LIMITED, reason="rate limited")
                 break
 
             if len(raw.encode("utf-8")) > settings.chat_ws_max_frame_bytes:
@@ -160,6 +178,9 @@ async def chat_websocket(websocket: WebSocket) -> None:
                 await send_event({"type": "pong"})
 
             elif cmd_type == "join":
+                if not _allow_command(joins, MAX_JOINS_PER_MINUTE, time.monotonic()):
+                    await websocket.close(code=CLOSE_RATE_LIMITED, reason="rate limited")
+                    break
                 if chat_id is None or not _chat_id_ok(chat_id):
                     violations += 1
                     await send_event({"type": "error", "code": "bad_message"})

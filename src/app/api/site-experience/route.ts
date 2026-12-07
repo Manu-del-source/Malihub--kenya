@@ -1,3 +1,4 @@
+import { guardPublicApi } from "@/lib/public-search-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -5,7 +6,9 @@ export const dynamic = "force-dynamic";
 
 const SEASONS = new Set(["none", "christmas", "new-year", "eid", "black-friday"]);
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const limited = await guardPublicApi(request);
+  if (limited) return limited;
   const setting = await prisma.siteExperienceSetting.findUnique({ where: { id: "global" } });
   const now = new Date();
   const scheduled = Boolean(setting?.startsAt || setting?.endsAt);

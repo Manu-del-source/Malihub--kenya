@@ -1,4 +1,5 @@
 import "server-only";
+import { rateLimit } from "@/lib/rate-limit";
 import { logServerError } from "@/lib/safe-log";
 import { prisma } from "@/lib/prisma";
 import { notifyUser } from "@/services/notification-service";
@@ -42,6 +43,10 @@ async function assertNotBlocked(userA: string, userB: string) {
 }
 
 async function assertUnderRateLimit(senderId: string) {
+  // Shared atomic Redis limiter closes the concurrent-send race across instances.
+  if (!(await rateLimit.chatSend(senderId)).success) {
+    throw new ChatServiceError("You're sending messages too fast. Please slow down.");
+  }
   const count = await prisma.message.count({
     where: {
       senderId,

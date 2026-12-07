@@ -45,8 +45,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Listing creation is the expensive write (validation, stock reservation,
-  // rows, search index); bound it per seller. The GET above stays unlimited —
-  // the public catalog is not what this protects against.
+  // rows, search index); bound it per seller. GET uses the public read guard.
   const limit = await rateLimit.listingCreate(seller.id);
   if (!limit.success) {
     return NextResponse.json(

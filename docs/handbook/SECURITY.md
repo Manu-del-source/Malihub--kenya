@@ -12,7 +12,7 @@ facts, not a guarantee that the deployed site is free of vulnerabilities.
 | Payments | Server amount/currency, signed raw-body webhook, provider verification and concurrency/idempotency guards |
 | Web mutations | Same-origin/CSRF checks, server validation; return generic errors without secrets |
 | Uploads | Authenticated application upload, decode/re-encode, MIME/size constraints; direct signature endpoint returns 410 |
-| Rate limits | Redis-backed; sensitive MaliBot strict 12/min/user; search 90/min/source fail-open on outage; route-specific limits vary |
+| Rate limits | Redis-backed with strict sensitive writes and fail-open public reads; see policy below |
 | Client hardening | CSP blocks inline event handlers; origin-specific destinations, no wildcard Supabase image host; residual inline script permission |
 | AI privacy | Order lookup stays local; current general question forwarded with best-effort redaction; no client chat history forwarded |
 | Maintenance | Secret-gated reconciliation and opt-in bounded raw analytics retention |
@@ -25,6 +25,48 @@ server-side authorization. Keep trusted jobs and restricted identity-scoped
 transactions separate. Never accept `app.user_id` from a request.
 See [RLS report](../security/NEON_RLS_HARDENING_20261207.md) and
 [remediation](../security/AUDIT_REMEDIATION_20261207.md).
+
+## Rate-limit policy
+
+| Operation | Allowance | Key |
+| --- | --- | --- |
+| Password login | 8/5 min; 30/5 min | Normalized account hash; source |
+| Registration | 5/10 min | Source |
+| Password reset request | 5/10 min; 20/10 min | Account hash; source |
+| Password reset completion | 20/10 min | Source |
+| Verification email/code sends | 5/10 min; 20/10 min | Account hash; source |
+| Verification code checks | 8/5 min; 30/5 min | Account hash; source |
+| Listing create/duplicate (API and dashboard) | 10/hour | Seller |
+| Chat messages | 30/min | Sender (Redis plus database count) |
+| Chat connection tickets | 20/min | User |
+| WebSocket commands / joins | 120/min / 30/min | Connection |
+| Cart mutations | 60/min | Buyer |
+| Orders / payment initiation | 10/5 min each | Buyer |
+| Provider payment status checks | 30/min | Buyer |
+| Listing / chat image uploads | 30/day / 20/day | Seller / user |
+| Avatar uploads | 10/hour | User |
+| Public catalogue, categories, storefront, site experience, delivery estimate | 120/min combined | Source |
+| Product listing/search/suggestions | 90/min within public allowance | Source |
+| Supplier enquiry | 5/hour | Source |
+| Analytics | 120/min source; 1200/min global | Source / global |
+| MaliBot | 12/min | User |
+| Paystack webhook | 120/min | Source; signature remains mandatory |
+
+Source is the Vercel-provided forwarding header, with a shared unknown bucket
+if absent. Do not trust client-supplied forwarding headers. Sensitive
+operations deny when Redis is missing in production, throws, or fails to
+respond within five seconds. Local development may run without Redis.
+Public reads and signed payment webhooks fail open on Redis outage to
+preserve availability; they still enforce limits when Redis is healthy.
+HTTP limits return 429 with retry information where applicable. Server
+Actions return a retry message; abusive socket commands close with 4008.
+
+These are application-level limits, not a global DDoS shield. Neon Auth
+provider endpoints and OAuth have their own provider controls; this policy
+covers the MaliHub password and verification actions. Public HTML pages,
+trusted jobs and independent administrative/supplier workflows are not
+covered by the public API bucket. Monitor 429 rates and shared-network
+false positives before changing thresholds.
 
 ## Remaining work
 

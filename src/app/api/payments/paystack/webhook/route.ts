@@ -1,3 +1,4 @@
+import { requestSource } from "@/lib/request-source";
 import { logServerError } from "@/lib/safe-log";
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -55,10 +56,7 @@ export async function POST(request: NextRequest) {
   // Delivery-rate bound, keyed by source address. Fail-open when Redis is not
   // configured (module policy) — the signature gate above is the real
   // protection; this only stops scan storms from reaching the database.
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+  const ip = requestSource(request.headers);
   const limit = await rateLimit.webhook(ip);
   if (!limit.success) {
     return NextResponse.json(

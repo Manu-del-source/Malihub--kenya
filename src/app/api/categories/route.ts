@@ -1,9 +1,12 @@
+import { guardPublicApi } from "@/lib/public-search-guard";
 import { NON_DEMO_LISTING } from "@/lib/catalog/demo-listings";
 import { logServerError } from "@/lib/safe-log";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const limited = await guardPublicApi(request);
+  if (limited) return limited;
   try {
     const categories = await prisma.category.findMany({
       where: { isActive: true, slug: { notIn: ["vehicles", "property"] } },

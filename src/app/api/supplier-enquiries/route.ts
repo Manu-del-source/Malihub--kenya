@@ -1,3 +1,4 @@
+import { requestSource } from "@/lib/request-source";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { verifySameOrigin } from "@/lib/csrf";
@@ -40,8 +41,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, message: "Thank you. Your enquiry has been received." }, { status: 201 });
   }
 
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = forwarded || request.headers.get("x-real-ip") || "unknown";
+  const ip = requestSource(request.headers);
   try {
     const limit = await rateLimit.supplierEnquiry(ip);
     if (!limit.success) {

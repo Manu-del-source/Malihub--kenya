@@ -22,6 +22,8 @@ function buildLimiter(prefix: string, limit: number, windowSeconds: number): Rat
     limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
     prefix: `malihub:ratelimit:${prefix}`,
     analytics: true,
+    // Do not let the SDK turn a timeout into an allowed request.
+    timeout: 0,
   });
 }
 
@@ -31,8 +33,16 @@ const limiters = {
   // easily. 8 attempts / 5 minutes is generous for a real forgetful user,
   // tight for credential-stuffing.
   login: () => buildLimiter("login", 8, 300),
+  loginSource: () => buildLimiter("login-source", 30, 300),
   signup: () => buildLimiter("signup", 5, 600),
   passwordReset: () => buildLimiter("password-reset", 5, 600),
+  passwordResetSource: () => buildLimiter("password-reset-source", 20, 600),
+  passwordResetComplete: () => buildLimiter("password-reset-complete", 20, 600),
+  verificationSend: () => buildLimiter("verification-send", 5, 600),
+  verificationSendSource: () => buildLimiter("verification-send-source", 20, 600),
+  verificationCheck: () => buildLimiter("verification-check", 8, 300),
+  verificationCheckSource: () => buildLimiter("verification-check-source", 30, 300),
+  chatSend: () => buildLimiter("chat-send", 30, 60),
   listingCreate: () => buildLimiter("listing-create", 10, 3600),
   // Signed listing-image upload signatures are capped at 30 per rolling 24 hours per seller.
   listingImageUpload: () => buildLimiter("listing-image-upload", 30, 86400),
@@ -87,40 +97,50 @@ const limiters = {
   api: () => buildLimiter("api", 120, 60),
 } as const;
 
-async function check(limiter: Ratelimit | null, key: string): Promise<RateLimitResult> {
-  if (!limiter) {
-    return { success: true, limit: Infinity, remaining: Infinity, reset: 0 };
+const allowed = (): RateLimitResult => ({ success: true, limit: Infinity, remaining: Infinity, reset: 0 });
+const unavailable = (): RateLimitResult => ({ success: false, limit: 0, remaining: 0, reset: Date.now() + 60_000 });
+
+async function check(limiter: Ratelimit | null, key: string, strict = false): Promise<RateLimitResult> {
+  if (!limiter) return strict && process.env.NODE_ENV === "production" ? unavailable() : allowed();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // Bound latency without using the SDK's fail-open timeout behaviour.
+    return await Promise.race([
+      limiter.limit(key),
+      new Promise<RateLimitResult>((resolve) => {
+        timer = setTimeout(() => resolve(strict ? unavailable() : allowed()), 5000);
+      }),
+    ]);
+  } catch {
+    return strict ? unavailable() : allowed();
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return limiter.limit(key);
 }
 
-/**
- * Fail-closed variant for money-moving / provider-costing limiters. When Redis
- * is unavailable in production the request is denied instead of allowed, so a
- * missing Upstash config cannot silently remove the cross-order payment bound.
- * Local dev keeps the permissive behaviour.
- */
-async function checkStrict(limiter: Ratelimit | null, key: string): Promise<RateLimitResult> {
-  if (!limiter) {
-    if (process.env.NODE_ENV === "production") {
-      return { success: false, limit: 0, remaining: 0, reset: Date.now() + 60_000 };
-    }
-    return { success: true, limit: Infinity, remaining: Infinity, reset: 0 };
-  }
-  return limiter.limit(key);
+function checkStrict(limiter: Ratelimit | null, key: string): Promise<RateLimitResult> {
+  return check(limiter, key, true);
 }
 
 export const rateLimit = {
   login: (email: string) => checkStrict(limiters.login(), email.toLowerCase()),
+  loginSource: (source: string) => checkStrict(limiters.loginSource(), source),
   signup: (ip: string) => checkStrict(limiters.signup(), ip),
   passwordReset: (email: string) => checkStrict(limiters.passwordReset(), email.toLowerCase()),
+  passwordResetSource: (source: string) => checkStrict(limiters.passwordResetSource(), source),
+  passwordResetComplete: (source: string) => checkStrict(limiters.passwordResetComplete(), source),
+  verificationSend: (account: string) => checkStrict(limiters.verificationSend(), account),
+  verificationSendSource: (source: string) => checkStrict(limiters.verificationSendSource(), source),
+  verificationCheck: (account: string) => checkStrict(limiters.verificationCheck(), account),
+  verificationCheckSource: (source: string) => checkStrict(limiters.verificationCheckSource(), source),
+  chatSend: (userId: string) => checkStrict(limiters.chatSend(), userId),
   listingCreate: (sellerId: string) => checkStrict(limiters.listingCreate(), sellerId),
   listingImageUpload: (sellerId: string) => checkStrict(limiters.listingImageUpload(), sellerId),
   messageImageUpload: (userId: string) => checkStrict(limiters.messageImageUpload(), userId),
   orderCreate: (buyerId: string) => checkStrict(limiters.orderCreate(), buyerId),
   paymentInitiate: (buyerId: string) => checkStrict(limiters.paymentInitiate(), buyerId),
   paymentStatusCheck: (buyerId: string) => checkStrict(limiters.paymentStatusCheck(), buyerId),
-  cartMutate: (buyerId: string) => check(limiters.cartMutate(), buyerId),
+  cartMutate: (buyerId: string) => checkStrict(limiters.cartMutate(), buyerId),
   avatarUpload: (userId: string) => checkStrict(limiters.avatarUpload(), userId),
   chatWsTicket: (userId: string) => checkStrict(limiters.chatWsTicket(), userId),
   webhook: (sourceIp: string) => check(limiters.webhook(), sourceIp),

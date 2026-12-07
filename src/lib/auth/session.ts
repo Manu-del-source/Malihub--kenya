@@ -7,7 +7,7 @@ import { BUYER_DASHBOARD_PATH, LOGIN_PATH } from "@/lib/auth/config";
 import { authFailure, isAuthUnavailable } from "@/lib/auth/errors";
 import { readAccessForSession } from "@/lib/auth/identity";
 import { readAuthSession } from "@/lib/auth/neon";
-import { enforceSessionIdleTimeout } from "@/lib/auth/session-activity";
+import { ADMIN_SESSION_IDLE_TIMEOUT_MS, enforceSessionIdleTimeout } from "@/lib/auth/session-activity";
 import {
   isAdministratorRole,
   type ApplicationAccess,
@@ -86,7 +86,16 @@ export const getAuthContext = cache(async (): Promise<AuthContext> => {
   }
 
   try {
-    const sessionAllowed = await enforceSessionIdleTimeout(identity);
+    // Resolve the role before touching the idle timestamp, so the stricter
+    // admin window cannot be refreshed by the ordinary-user session policy.
+    const access = await readAccessForSession(identity);
+    const isAdmin = isAdministratorRole(access?.role);
+    if (isAdmin && identity.emailVerified !== true) {
+      return { identity: null, user: null, failure: authFailure("email_not_verified") };
+    }
+    const sessionAllowed = await enforceSessionIdleTimeout(
+      identity, isAdmin ? ADMIN_SESSION_IDLE_TIMEOUT_MS : undefined
+    );
     if (!sessionAllowed) {
       return {
         identity: null,
@@ -94,8 +103,6 @@ export const getAuthContext = cache(async (): Promise<AuthContext> => {
         failure: authFailure("unknown", "Your session has expired. Please sign in again."),
       };
     }
-
-    const access = await readAccessForSession(identity);
 
     if (!access) {
       // Authenticated by Neon Auth, but no MaliHub account maps to this

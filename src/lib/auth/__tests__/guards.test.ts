@@ -86,6 +86,7 @@ beforeEach(() => {
   store.tables.users.clear();
   store.tables.profiles.clear();
   store.tables.sellers.clear();
+  store.tables.authSessionActivities.clear();
 });
 
 /** Asserts a guard redirected, and returns where. */
@@ -321,6 +322,35 @@ describe("requireAdministrator — the authoritative admin check", () => {
 
       assert.equal((await requireAdministrator()).user.role, role);
     }
+  });
+
+  it("rejects an admin session without verified provider email across guard surfaces", async () => {
+    seedAccount({ role: "SUPER_ADMIN" });
+    provider.session = makeIdentity({ emailVerified: false });
+    const { getCurrentUser, requireAdministrator, requireAdministratorAction } = await loadAuth();
+    assert.equal(await getCurrentUser(), null);
+    assert.equal((await requireAdministratorAction()).ok, false);
+    await assert.rejects(() => requireAdministrator(), (error: unknown) => error instanceof RedirectSignal);
+  });
+
+  it("expires an administrator after 15 minutes idle without refreshing the timestamp", async () => {
+    seedAccount({ role: "SUPER_ADMIN" });
+    const activity = new Date(Date.now() - 16 * 60_000);
+    await store.authSessionActivity.create({ data: {
+      sessionId: "session-1", authUserId: AUTH_USER_ID, lastActivityAt: activity,
+    } });
+    const { getCurrentUser } = await loadAuth();
+    assert.equal(await getCurrentUser(), null);
+    assert.equal(store.tables.authSessionActivities.get("session-1")?.lastActivityAt.getTime(), activity.getTime());
+  });
+
+  it("keeps the ordinary user idle window at 30 minutes", async () => {
+    seedAccount({ role: "BUYER" });
+    await store.authSessionActivity.create({ data: {
+      sessionId: "session-1", authUserId: AUTH_USER_ID, lastActivityAt: new Date(Date.now() - 16 * 60_000),
+    } });
+    const { getCurrentUser } = await loadAuth();
+    assert.equal((await getCurrentUser())?.user?.role, "BUYER");
   });
 
   it("refuses SELLER and BUYER", async () => {

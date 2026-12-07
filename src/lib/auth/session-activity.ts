@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import type { AuthIdentity } from "@/lib/auth/types";
 
 export const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+export const ADMIN_SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const ACTIVITY_WRITE_INTERVAL_MS = 5 * 60 * 1000;
 
 /** Pure policy helper, exported so timeout boundaries can be tested. */
@@ -22,7 +23,10 @@ export function isSessionIdleExpired(
  * user ID, reject missing/expired provider metadata, and never refresh an
  * already-idle session. Activity writes are throttled to one per five minutes.
  */
-export async function enforceSessionIdleTimeout(identity: AuthIdentity): Promise<boolean> {
+export async function enforceSessionIdleTimeout(
+  identity: AuthIdentity,
+  timeoutMs = SESSION_IDLE_TIMEOUT_MS
+): Promise<boolean> {
   const sessionId = identity.sessionId?.trim();
   const authUserId = identity.authUserId?.trim();
   const expiresAt = identity.expiresAt ? new Date(identity.expiresAt) : null;
@@ -64,7 +68,7 @@ export async function enforceSessionIdleTimeout(identity: AuthIdentity): Promise
   }
 
   if (activity.authUserId !== authUserId) return false;
-  if (isSessionIdleExpired(activity.lastActivityAt, now)) return false;
+  if (isSessionIdleExpired(activity.lastActivityAt, now, timeoutMs)) return false;
 
   if (now.getTime() - activity.lastActivityAt.getTime() >= ACTIVITY_WRITE_INTERVAL_MS) {
     await prisma.authSessionActivity.updateMany({

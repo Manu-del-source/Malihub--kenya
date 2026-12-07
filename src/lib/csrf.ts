@@ -25,18 +25,18 @@ export function verifySameOrigin(request: NextRequest): NextResponse | null {
     // Never derive the trusted origin from the request's own Host header.
     return NextResponse.json({ success: false, error: "Server misconfigured." }, { status: 503 });
   }
-  const allowedOrigin = configuredOrigin ?? `https://${request.headers.get("host")}`;
+  const allowedOrigin = configuredOrigin ?? request.nextUrl.origin;
 
-  let originHost: string;
-  let allowedHost: string;
+  let requestOrigin: string;
+  let trustedOrigin: string;
   try {
-    originHost = new URL(origin).host;
-    allowedHost = new URL(allowedOrigin).host;
+    requestOrigin = new URL(origin).origin;
+    trustedOrigin = new URL(allowedOrigin).origin;
   } catch {
     return NextResponse.json({ success: false, error: "Invalid Origin header." }, { status: 403 });
   }
 
-  if (originHost !== allowedHost) {
+  if (requestOrigin !== trustedOrigin) {
     return NextResponse.json({ success: false, error: "Cross-origin request rejected." }, { status: 403 });
   }
 

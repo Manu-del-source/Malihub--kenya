@@ -7,7 +7,7 @@ let signedIn = true;
 let where: unknown;
 let shouldFail = false;
 mock.module("@/lib/auth", { namedExports: { getCurrentUser: async () => signedIn ? { user: { id: "buyer" } } : null } });
-mock.module("@/lib/prisma", { namedExports: { prisma: {
+mock.module("@/lib/account-rls", { namedExports: { withAccountRls: (_userId: string, work: (tx: unknown) => unknown) => work({
   notification: {
     findMany: async (args: { where: unknown }) => {
       where = args.where;
@@ -16,7 +16,7 @@ mock.module("@/lib/prisma", { namedExports: { prisma: {
     },
     count: async () => 1,
   },
-} } });
+}) } });
 let route: typeof import("@/app/api/notifications/route");
 before(async () => { route = await import("@/app/api/notifications/route"); });
 beforeEach(() => { signedIn = true; shouldFail = false; });

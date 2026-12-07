@@ -2,7 +2,7 @@ import { logServerError } from "@/lib/safe-log";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { withAccountRls } from "@/lib/account-rls";
 import { verifySameOrigin } from "@/lib/csrf";
 import { toggleFavorite, ListingServiceError } from "@/services/listing-service";
 
@@ -13,10 +13,10 @@ export async function GET() {
     return NextResponse.json({ success: false, error: "Sign in required." }, { status: 401 });
   }
 
-  const favorites = await prisma.wishlist.findMany({
+  const favorites = await withAccountRls(user.id, (tx) => tx.wishlist.findMany({
     where: { userId: user.id },
     select: { productId: true },
-  });
+  }));
 
   return NextResponse.json({
     success: true,

@@ -8,7 +8,8 @@ import { resolveChatWebSocketBase } from "./src/lib/chat/ws-config";
  * Allowlist, built from what the app ACTUALLY loads (audited, not guessed):
  *
  *  - scripts: our own bundles, Next.js inline flight/style tags (App Router
- *    requires 'unsafe-inline' for RSC script tags — a known residual, see
+ *    requires 'unsafe-inline' for RSC script tags; inline event handlers are
+ *    separately blocked by script-src-attr — a known residual, see
  *    .audit/), Paystack InlineJS (checkout), the Cloudinary upload widget's loader, and Google Tag Manager for the configured
  *    Google Analytics tag.
  *  - connect: Paystack API + checkout host, Cloudinary's upload endpoint/CDN,
@@ -18,11 +19,9 @@ import { resolveChatWebSocketBase } from "./src/lib/chat/ws-config";
  *    through our own POST /api/chat/ws-ticket + the FastAPI WebSocket), so no
  *    `*.supabase.co` / `wss://*.supabase.co` origin is needed.
  *  - images: our own, data/blob (picker previews), Cloudinary, Google Analytics
- *    audience endpoints, Google profile avatars, `images.unsplash.com` (demo
- *    seed product photos in prisma/seed-demo.ts), and `*.supabase.co` —
- *    legacy-only, for avatars
- *    still hosted in the old Supabase bucket until the avatar migration in
- *    scripts/migrate-avatars-to-cloudinary.mjs is verified in production.
+ *    audience endpoints and Google profile avatars. Legacy Supabase storage
+ *    was removed after checking production for remaining legacy avatars,
+ *    product images and message images.
  *  - frames: same-origin only, plus Paystack's checkout host. The Cloudinary
  *    upload widget opens its UI in a POPUP window (its own origin, outside
  *    our CSP's frame-src), so no Cloudinary frame entry is needed.
@@ -41,8 +40,9 @@ const SECURITY_HEADERS: { key: string; value: string }[] = [
     value: [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' https://js.paystack.co https://upload-widget.cloudinary.com https://www.googletagmanager.com",
+      "script-src-attr 'none'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://res.cloudinary.com https://*.supabase.co https://lh3.googleusercontent.com https://stats.g.doubleclick.net https://www.google.co.ke",
+      "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://stats.g.doubleclick.net https://www.google.co.ke",
       "font-src 'self' data:",
       ["connect-src 'self' https://api.paystack.co https://checkout.paystack.com https://api.cloudinary.com https://res.cloudinary.com https://www.google.com https://analytics.google.com https://stats.g.doubleclick.net", chatWebSocketOrigin].filter(Boolean).join(" "),
       "frame-src 'self' https://checkout.paystack.com https://upload-widget.cloudinary.com",
@@ -87,15 +87,6 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "res.cloudinary.com",
         pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/**",
-        // LEGACY avatars only. Nothing uploads here since Phase 2 (avatars are
-        // written to Cloudinary); this entry keeps pre-migration avatars
-        // renderable and comes out once the avatar migration is verified in
-        // production. See docs/SUPABASE-REMOVAL-PLAN.md §3 and §6.
       },
       {
         protocol: "https",

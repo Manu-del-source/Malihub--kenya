@@ -39,6 +39,7 @@ const sections = [
     paragraphs: [
       "Public listing details and seller profile information you choose to publish may be visible to other users. Information you send directly to another user is shared with that recipient. Order information may be shared with the relevant buyer, seller, delivery provider, or payment provider to the extent needed to complete or support the transaction.",
       "We use service providers to help operate MaliHub. Depending on which features you use and the production configuration, these may include Vercel for website hosting and delivery, Neon for database and authentication services, Cloudinary for image storage and delivery, Resend for transactional email, Google Analytics for analytics after consent, and Paystack for hosted payment processing. These providers process information under their own service terms and applicable data-protection obligations; the exact information shared depends on the feature used.",
+      "If you use MaliBot, your general support question may be processed by Google Gemini to generate an answer. MaliHub handles authenticated order lookups directly without sending database order summaries or conversation history to Gemini. Do not enter passwords, payment PINs, one-time codes, payment details, addresses or other sensitive information into the chat. General questions may still contain information you voluntarily enter. Human support is available instead.",
       "We may disclose limited information to professional advisers, regulators, law-enforcement bodies, courts, or other parties where reasonably necessary to comply with law or a lawful request, protect users, investigate suspected fraud, enforce our terms, or protect the rights and security of MaliHub and its users.",
       "We do not sell personal information as a product. We do not authorise service providers to use information they process for MaliHub for unrelated purposes except where their own role and applicable law permit it.",
     ],
@@ -89,7 +90,7 @@ export default function PrivacyPolicyPage() {
       <article className="marketing-document mx-auto max-w-3xl rounded-3xl border border-foreground/[0.07] bg-card/75 px-6 py-8 shadow-[0_24px_80px_rgba(0,0,0,0.22)] sm:px-10 sm:py-10">
         <p className="text-sm font-medium text-primary">Legal</p>
         <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Privacy Policy</h1>
-        <p className="mt-3 text-sm text-muted-foreground">Last updated: 1 November 2026</p>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: 7 December 2026</p>
         <p className="mt-6 leading-7 text-muted-foreground">
           This policy explains how MaliHub handles personal information. It should be read together with the Terms of Service and Cookie Settings.
         </p>

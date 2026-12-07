@@ -10,7 +10,7 @@ import { boundedArray } from "@/lib/validations/bounded-array";
 export const uuidSchema = z.string().trim().uuid();
 const optionalText = (max: number) => z.string().trim().max(max).optional();
 const optionalEmail = z.string().trim().email().max(254).optional().or(z.literal(""));
-const optionalUrl = z.string().trim().url().max(2048).optional().or(z.literal(""));
+const optionalUrl = z.string().trim().url().max(2048).refine((value) => { try { return new URL(value).protocol === "https:"; } catch { return false; } }, "Use an HTTPS link.").optional().or(z.literal(""));
 const days = z.number().int().min(0).max(365).nullable().optional();
 const money = z.number().int().min(0).max(2_000_000_000);
 

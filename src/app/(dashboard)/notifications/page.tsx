@@ -3,7 +3,7 @@ import { Bell } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { EmptyState } from "@/components/shared/empty-state";
 import { requireUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { withAccountRls } from "@/lib/account-rls";
 import { NOTIFICATION_VIEW_SELECT, toNotificationView } from "@/lib/notifications/notification-view";
 import { NotificationCenterList } from "@/components/notifications/notification-center-list";
 import { MarkAllReadButton } from "@/components/notifications/mark-all-read-button";
@@ -30,12 +30,12 @@ export default async function NotificationsPage({
   const { group } = await searchParams;
   const active = isGroupKey(group) ? NOTIFICATION_GROUPS[group] : null;
 
-  const notifications = await prisma.notification.findMany({
+  const notifications = await withAccountRls(user.id, (tx) => tx.notification.findMany({
     where: { userId: user.id, ...(active ? { type: { in: [...active.types] } } : {}) },
     orderBy: { createdAt: "desc" },
     take: 50,
     select: NOTIFICATION_VIEW_SELECT,
-  });
+  }));
 
   const hasUnread = notifications.some((n: (typeof notifications)[number]) => !n.isRead);
 

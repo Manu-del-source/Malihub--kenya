@@ -82,6 +82,8 @@ const limiters = {
   supplierEnquiry: () => buildLimiter("supplier-enquiry", 5, 3600),
   analyticsSource: () => buildLimiter("analytics-source", 120, 60),
   analyticsGlobal: () => buildLimiter("analytics-global", 1200, 60),
+  malibot: () => buildLimiter("malibot", 12, 60),
+  search: () => buildLimiter("search", 90, 60),
   api: () => buildLimiter("api", 120, 60),
 } as const;
 
@@ -125,6 +127,8 @@ export const rateLimit = {
   supplierEnquiry: (ip: string) => checkStrict(limiters.supplierEnquiry(), ip),
   analyticsSource: (source: string) => checkStrict(limiters.analyticsSource(), source),
   analyticsGlobal: () => checkStrict(limiters.analyticsGlobal(), "all"),
+  malibot: (userId: string) => checkStrict(limiters.malibot(), userId),
+  search: (source: string) => check(limiters.search(), source),
   api: (userIdOrIp: string) => check(limiters.api(), userIdOrIp),
 };
 

@@ -1,5 +1,7 @@
 # Buyer checkout & M-Pesa payment frontend — Phase 18 report
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](README.md) for active architecture, deployment, payments and security.
+
 > **SUPERSEDED (Phase 10).** This report documents the checkout frontend
 > built against the PayHero backend. That backend has since been removed and
 > replaced by Paystack — the checkout UI was re-wired to the Paystack

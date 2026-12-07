@@ -426,26 +426,20 @@ plus HTTP status only.
 
 ---
 
-## 10. What Supabase still does
+## 10. Retired Supabase integration
 
-Supabase remains installed and in use, for two features that are **not** auth:
+Neon Auth is the only active identity provider. Avatar/product/chat image uploads
+use server-side Cloudinary; chat realtime uses FastAPI and Redis. The previous
+Supabase browser client and Realtime/storage usage are retired. Legacy URL
+validation or rollback files may still exist, but they are not a new
+deployment requirement. The December 2026 CSP/image configuration no longer
+allows wildcard Supabase image hosts.
 
-| Feature | Where | Why it stays |
-|---|---|---|
-| Storage — profile avatars | `src/components/auth/avatar-upload.tsx` | Storage is not authentication; nothing about the migration replaces it |
-| Realtime — chat presence/typing | `src/hooks/use-chat-realtime.ts` | Unrelated to identity |
-
-What is **retained but inert**:
-
-| File | Status |
-|---|---|
-| `src/lib/supabase/auth-legacy.ts` | the complete retired Supabase auth implementation — the rollback target |
-| `src/lib/supabase/middleware.ts` | `updateSession()` — no longer imported by anything |
-| `src/lib/supabase/{client,server}.ts` | still used, for Storage/Realtime only |
-
-Nothing in the request path calls `supabase.auth.*`. `auth-legacy.ts` and
-`middleware.ts` are kept unmodified for one reason: rollback is only a quick
-revert if they still exist exactly as they were. See `MIGRATION.md` §9.
+The retained `src/lib/supabase/auth-legacy.ts`, `middleware.ts` and `server.ts`
+are historical rollback artifacts, not a parallel provider. Do not restore
+legacy credentials or add a second auth backend to fix a sign-in problem.
+See [current deployment](../handbook/DEPLOYMENT.md) and
+[security limitations](../handbook/SECURITY.md).
 
 ---
 
@@ -466,7 +460,7 @@ revert if they still exist exactly as they were. See `MIGRATION.md` §9.
 
 ## 12. Testing
 
-209 tests across 47 suites (`npm test`). Four layers, deliberately:
+Historical test inventory; current test commands and dated counts are in the [handbook](../handbook/SECURITY.md). Integration layers:
 
 | Layer | File | Mocks | Runs for real |
 |---|---|---|---|

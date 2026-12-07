@@ -13,7 +13,7 @@ substitute for either file.
 ## The lifecycle
 
 ```
-  PENDING ──(payment confirmed — Phase 9.2)──▶ PAID
+  PENDING ──(verified Paystack confirmation)──▶ PAID
      │                                           │
      │                                           ▼
      │                                        SHIPPED
@@ -31,11 +31,11 @@ substitute for either file.
 
 | From | To | Who may do it | When it lands |
 |---|---|---|---|
-| `PENDING` | `PAID` | verified payment confirmation only | Phase 9.2 |
+| `PENDING` | `PAID` | verified payment confirmation only | implemented |
 | `PENDING` | `CANCELLED` | the buyer who owns the order | Phase 9.1 ✅ |
 | `PAID` | `SHIPPED` | seller; admin may record a verified override with courier details and reason | seller UI + audited admin control |
 | `SHIPPED` | `DELIVERED` | seller; admin may record delivery with evidence and reason | seller UI + audited admin control |
-| `DELIVERED` | `COMPLETED` | the buyer who owns the order | service only |
+| `SHIPPED` or `DELIVERED` | `COMPLETED` | the buyer who owns the order, after physical receipt | buyer receipt confirmation UI |
 
 Everything else is refused, including every move out of `CANCELLED`,
 `COMPLETED` and `REFUNDED`. The table is an **allowlist**: a status added to
@@ -132,7 +132,7 @@ Losing them would turn a moderation decision into silent inventory loss. Only
 | Transition | Authorized actor |
 |---|---|
 | cancel | the buyer who owns the order — **only** |
-| mark paid | a verified payment confirmation (Phase 9.2); no route exposes it |
+| mark paid | verified Paystack settlement; no route accepts a client-supplied paid status |
 | seller ship / deliver | the seller who owns the order |
 | admin fulfilment override | ADMIN or SUPER_ADMIN, only for `PAID → SHIPPED` or `SHIPPED → DELIVERED`, with tracking/evidence and a mandatory reason |
 | complete | the buyer who owns the order |
@@ -165,7 +165,9 @@ and has already committed correctly.
 
 ---
 
-## What Phase 9.1 deliberately does not do
+## Historical Phase 9.1 limitations
+
+This section describes the original implementation phase. For current behavior see [checkout and payments](handbook/PAYMENTS.md).
 
 - **No payment collection.** (Historical Phase 9.1 boundary — superseded.)
   Payment collection now exists: Paystack is the active provider (Phase 10),

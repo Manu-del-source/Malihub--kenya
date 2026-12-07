@@ -1,5 +1,7 @@
 # MaliHub production status — 2026-10-25
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](README.md) for active architecture, deployment, payments and security.
+
 This is an operational snapshot of the MaliHub production-domain and checkout
 work completed on 2026-10-24/25. It supplements (and does not replace) the
 architecture, payment integration, buyer-protection, and launch documents.

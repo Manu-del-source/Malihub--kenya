@@ -1,14 +1,16 @@
 # MaliHub Seller Guide
 
+See the [current user guide](handbook/USER_GUIDES.md) for the buyer, seller, administrator and local sourcing workflows.
+
 ## Getting started
 
-1. Create a normal MaliHub customer account.
-2. Open Account and choose **Apply to become a MaliHub seller**.
+1. Create a normal MaliHub customer account, or follow an administrator invitation.
+2. Open **Seller Centre** or the seller activation/onboarding flow available to your account.
 3. Complete the seller application using accurate business information.
 4. Wait for MaliHub admin review. Seller publishing permissions are enabled only after approval.
 5. Once approved, add clear, current photos and truthful descriptions for each item.
 6. Set a price and keep stock/availability information current.
-5. Respond to buyer enquiries and agree on delivery or collection details before a transaction.
+7. Use MaliHub support and order workflows for delivery arrangements; do not move payment or support off-platform.
 
 ## Listing quality
 

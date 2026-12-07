@@ -1,5 +1,7 @@
 # MaliHub Kenya — Supabase Auth → Neon Auth Migration
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](../README.md) for active architecture, deployment, payments and security.
+
 **Companion document:** [`ARCHITECTURE.md`](./ARCHITECTURE.md) — how auth works now
 
 This is the operational document: what changed, what an operator must do before

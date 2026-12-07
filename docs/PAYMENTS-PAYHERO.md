@@ -1,5 +1,7 @@
 # PayHero M-Pesa collection (Phase 9.2-A + 9.3)
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](README.md) for active architecture, deployment, payments and security.
+
 > **RETIRED — removed from the repository (Phase 10).**
 > PayHero is no longer the active provider and the code this document
 > describes (`src/lib/payments/payhero.ts`, the `/api/payments/payhero/*`

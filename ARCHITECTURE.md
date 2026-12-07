@@ -1,5 +1,7 @@
 # MaliHub Kenya — System Architecture
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](docs/README.md) for active architecture, deployment, payments and security.
+
 Phase 1 of the build plan. This document is the source of truth for how the
 pieces fit together; every later phase implements against it.
 

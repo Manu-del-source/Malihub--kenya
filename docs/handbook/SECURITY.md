@@ -68,6 +68,24 @@ trusted jobs and independent administrative/supplier workflows are not
 covered by the public API bucket. Monitor 429 rates and shared-network
 false positives before changing thresholds.
 
+## Infrastructure defense
+
+Verified on 7 December 2026:
+
+- Vercel automatic mitigation remains enabled. Custom WAF is active with
+  `MaliHub API flood monitor`: 600 requests per IP per 60-second fixed window
+  (regional counters), log-only during rollout. Paystack webhook, maintenance
+  and auth callback paths are excluded. Managed Bot Protection is active
+  in log mode; do not globally challenge machine-to-machine callbacks.
+- Neon production auth exports logs; password reset revokes the user's
+  sessions. The app requires provider-verified email for ADMIN/SUPER_ADMIN
+  and a 15-minute idle session timeout (ordinary accounts: 30 minutes).
+  Native managed MFA is not configured; do not describe this as MFA.
+- Render's automatic edge DDoS defense and Redis-backed application limits
+  remain separate controls. No DNS or hosting plan changes are required.
+
+See [DDoS response runbook](DDOS_RESPONSE.md) for rollout, alerting, and incident procedures.
+
 ## Remaining work
 
 - Stage least-privilege role migration for remaining owner paths, including

@@ -595,3 +595,68 @@ html[data-seasonal-mode="christmas"] .christmas-wonderland {
   .hero-orbit, .hero-tile-enter { animation: none; }
   .interactive-lift:hover { transform: none; }
 }
+
+
+/* A compact greeting and static, app-wide Christmas accents. All decoration
+   is background-only, so touch targets, images and readable content stay clear. */
+html[data-seasonal-mode="christmas"] {
+  --christmas-pattern: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22224%22%20height%3D%22208%22%20viewBox%3D%220%200%20224%20208%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23bd9256%22%20stroke-width%3D%221.1%22%20opacity%3D%22.26%22%3E%3Cpath%20d%3D%22M19%2020v14m-7-7h14m-12-5%2010%2010m0-10L14%2032M172%20135v12m-6-6h12%22%2F%3E%3Cpath%20d%3D%22M194%2024l2%205%205%202-5%202-2%205-2-5-5-2%205-2Z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23b87653%22%20opacity%3D%22.19%22%3E%3Ccircle%20cx%3D%2284%22%20cy%3D%2258%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%22115%22%20cy%3D%22171%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2231%22%20cy%3D%22124%22%20r%3D%221.6%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%2353816c%22%20stroke-width%3D%221.2%22%20opacity%3D%22.24%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M205%20190l-19-17m13%2012%208-9m-13%205-10%203m5-8%203-10m-7%207-8%201%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --christmas-corner: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2248%22%20height%3D%2242%22%20viewBox%3D%220%200%2048%2042%22%3E%3Cpath%20d%3D%22M48%201Q30%206%2013%2023M48%203L37%2022M39%207l-15-2M32%2012l-7%2013M25%2016l-13-1%22%20fill%3D%22none%22%20stroke%3D%22%23468365%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3Cg%20fill%3D%22%23b64e49%22%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2213%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%2215%22%20r%3D%222.5%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23d4ab65%22%20d%3D%22m12%2027%201.5%204.5L18%2033l-4.5%201.5L12%2039l-1.5-4.5L6%2033l4.5-1.5Z%22%2F%3E%3C%2Fsvg%3E");
+  --christmas-garland: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2212%22%20viewBox%3D%220%200%2096%2012%22%3E%3Cpath%20d%3D%22M0%201Q24%2010%2048%201T96%201%22%20fill%3D%22none%22%20stroke%3D%22%23658b5d%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M8%203l4%206m10-4%204%205m12-7%204%205m16-6%204%205m14-5%204%206%22%20stroke%3D%22%234c795b%22%20stroke-width%3D%222%22%2F%3E%3Cg%20fill%3D%22%23e5b968%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%228%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%226%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%2276%22%20cy%3D%227%22%20r%3D%222%22%2F%3E%3C%2Fg%3E%3Ccircle%20fill%3D%22%23c54e55%22%20cx%3D%2228%22%20cy%3D%229%22%20r%3D%222%22%2F%3E%3Ccircle%20fill%3D%22%23c54e55%22%20cx%3D%2260%22%20cy%3D%226%22%20r%3D%222%22%2F%3E%3C%2Fsvg%3E");
+}
+html[data-seasonal-mode="christmas"] aside[aria-label="Christmas at MaliHub"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 4fr) minmax(0, 1fr);
+  min-height: 2rem;
+  max-height: none;
+}
+html[data-seasonal-mode="christmas"] aside[aria-label="Christmas at MaliHub"] > svg {
+  width: 100%;
+  height: 2.25rem;
+  max-width: 6rem;
+}
+html[data-seasonal-mode="christmas"] aside[aria-label="Christmas at MaliHub"] > div {
+  padding: .25rem .125rem;
+}
+html[data-seasonal-mode="christmas"] aside[aria-label="Christmas at MaliHub"] > div > p:first-child,
+html[data-seasonal-mode="christmas"] aside[aria-label="Christmas at MaliHub"] > div > div {
+  display: none;
+}
+html[data-seasonal-mode="christmas"] aside[aria-label="Christmas at MaliHub"] > div > p:nth-child(2) {
+  margin: 0;
+  font-size: clamp(.75rem, 2.8vw, 1rem);
+  line-height: 1.25;
+}
+html[data-seasonal-mode="christmas"] body {
+  background-image: var(--christmas-pattern),
+    radial-gradient(ellipse at 0% 10%, rgb(35 105 68 / .13), transparent 48%),
+    radial-gradient(ellipse at 100% 35%, rgb(150 25 32 / .12), transparent 56%);
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-attachment: scroll;
+}
+html[data-seasonal-mode="christmas"] :is(.site-header-surface, .pwa-dashboard-header, .site-footer, .pwa-dashboard-bottom-nav) {
+  border-color: rgb(189 146 86 / .42);
+  background-image: var(--christmas-garland);
+  background-repeat: repeat-x;
+  background-position: left top;
+}
+html[data-seasonal-mode="christmas"] :is(.glass, .glass-sm, .glass-panel, .category-card, main .block.h-full.rounded-xl.border.bg-card) {
+  background-image: var(--christmas-corner), linear-gradient(145deg, rgb(45 105 72 / .06), transparent 45%);
+  background-repeat: no-repeat;
+  background-position: right top, center;
+  border-color: rgb(189 146 86 / .24);
+}
+html[data-seasonal-mode="christmas"] main :is(h1,h2).font-display::before {
+  content: "";
+  display: inline-block;
+  width: .65em;
+  height: .65em;
+  margin-inline-end: .35em;
+  vertical-align: .02em;
+  background: #c99d56;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+}
+@media (min-width: 640px) {
+  html[data-seasonal-mode="christmas"] aside[aria-label="Christmas at MaliHub"] {
+    grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) minmax(0, 7rem);
+  }
+}

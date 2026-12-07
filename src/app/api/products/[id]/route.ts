@@ -1,3 +1,4 @@
+import { guardPublicApi } from "@/lib/public-search-guard";
 import { logServerError } from "@/lib/safe-log";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -9,7 +10,9 @@ import { canViewListing, isPublicListingStatus } from "@/lib/listing-visibility"
 import { listingSchema } from "@/lib/validations/listing";
 import { updateListing, deleteListing, ListingServiceError } from "@/services/listing-service";
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const limited = await guardPublicApi(request);
+  if (limited) return limited;
   const { id } = await params;
 
   try {

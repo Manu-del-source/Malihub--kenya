@@ -432,3 +432,44 @@ async def test_origin_header_grants_nothing(security_client: Any) -> None:
     ):
         ws.receive_json()
     assert exc.value.code == 4401
+
+
+async def test_command_flood_closes_socket(security_client: Any) -> None:
+    from app.api.v1.endpoints.chat import MAX_COMMANDS_PER_MINUTE
+
+    mint(security_client, TICKET, USER_A)
+    with security_client.client.websocket_connect(ticket_url()) as ws:
+        assert ws.receive_json()["type"] == "hello"
+        for _ in range(MAX_COMMANDS_PER_MINUTE):
+            ws.send_json({"type": "ping"})
+            assert ws.receive_json()["type"] == "pong"
+        ws.send_json({"type": "ping"})
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 4008
+
+
+async def test_join_flood_closes_socket(security_client: Any) -> None:
+    from app.api.v1.endpoints.chat import MAX_JOINS_PER_MINUTE
+
+    mint(security_client, TICKET, USER_A)
+    with security_client.client.websocket_connect(ticket_url()) as ws:
+        assert ws.receive_json()["type"] == "hello"
+        for _ in range(MAX_JOINS_PER_MINUTE):
+            ws.send_json({"type": "join", "chatId": CHAT_OTHER})
+            assert ws.receive_json()["code"] == "not_participant"
+        ws.send_json({"type": "join", "chatId": CHAT_OTHER})
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 4008
+
+
+def test_command_window_expires() -> None:
+    from collections import deque
+
+    from app.api.v1.endpoints.chat import _allow_command
+
+    events: deque[float] = deque()
+    assert _allow_command(events, 1, 10)
+    assert not _allow_command(events, 1, 69.9)
+    assert _allow_command(events, 1, 70)

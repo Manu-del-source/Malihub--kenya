@@ -51,9 +51,18 @@ describe("rate limiter without Redis", () => {
     assert.equal((await rateLimit.paymentInitiate("u")).success, true);
   });
 
-  it("keeps the other limiters fail-open", async () => {
+  it("denies sensitive writes but keeps public reads fail-open", async () => {
     setEnv({ NODE_ENV: "production" });
-    assert.equal((await rateLimit.cartMutate("u")).success, true);
+    for (const result of await Promise.all([
+      rateLimit.cartMutate("u"), rateLimit.login("account"), rateLimit.loginSource("source"),
+      rateLimit.signup("source"), rateLimit.passwordReset("account"), rateLimit.passwordResetSource("source"),
+      rateLimit.passwordResetComplete("source"), rateLimit.verificationSend("account"),
+      rateLimit.verificationSendSource("source"), rateLimit.verificationCheck("account"),
+      rateLimit.verificationCheckSource("source"), rateLimit.chatSend("u"), rateLimit.listingCreate("seller"),
+    ])) assert.equal(result.success, false);
+    assert.equal((await rateLimit.search("source")).success, true);
+    assert.equal((await rateLimit.api("source")).success, true);
+    assert.equal((await rateLimit.webhook("source")).success, true);
   });
 });
 

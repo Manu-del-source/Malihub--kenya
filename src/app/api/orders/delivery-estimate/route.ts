@@ -1,8 +1,11 @@
+import { guardPublicApi } from "@/lib/public-search-guard";
 import { NextResponse, type NextRequest } from "next/server";
 import { verifySameOrigin } from "@/lib/csrf";
 import { estimateCountyDelivery } from "@/modules/orders/delivery-pricing";
 
 export async function POST(request: NextRequest) {
+  const limited = await guardPublicApi(request);
+  if (limited) return limited;
   const csrf = verifySameOrigin(request);
   if (csrf) return csrf;
 

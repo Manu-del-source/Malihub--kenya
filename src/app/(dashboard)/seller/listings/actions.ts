@@ -1,5 +1,6 @@
 "use server";
 
+import { rateLimit, formatRetryAfter } from "@/lib/rate-limit";
 import { logServerError } from "@/lib/safe-log";
 
 import { revalidatePath } from "next/cache";
@@ -59,6 +60,11 @@ async function requireSeller(options: { allowAdminProvision?: boolean } = {}) {
   return { userId: user.id, sellerId: seller.id, verificationStatus: seller.verificationStatus, isAdmin };
 }
 
+async function requireListingAllowance(sellerId: string) {
+  const limit = await rateLimit.listingCreate(sellerId);
+  if (!limit.success) throw new ListingServiceError(`Too many listing attempts. Try again in ${formatRetryAfter(limit.reset)}.`);
+}
+
 async function requireActiveCategory(categorySlug: string) {
   const category = await prisma.category.findFirst({
     where: { slug: categorySlug, isActive: true },
@@ -95,6 +101,7 @@ export async function createListingAction(
     if (!isAdmin && verificationStatus !== "VERIFIED") {
       throw new ListingServiceError("Complete your seller application and wait for MaliHub approval before publishing listings.");
     }
+    await requireListingAllowance(sellerId);
     const product = await createListing(userId, sellerId, parsed.data);
     revalidatePath("/seller/listings");
     revalidatePath("/search");
@@ -170,10 +177,11 @@ export async function duplicateListingAction(
   productId: string
 ): Promise<ApiResult<{ id: string }>> {
   return toResult(async () => {
-    const { userId, verificationStatus } = await requireSeller();
+    const { userId, sellerId, verificationStatus } = await requireSeller();
     if (verificationStatus !== "VERIFIED") {
       throw new ListingServiceError("Your seller account must be verified before creating another listing.");
     }
+    await requireListingAllowance(sellerId);
     const duplicate = await duplicateListing(productId, userId);
     revalidatePath("/seller/listings");
     return { id: duplicate.id };

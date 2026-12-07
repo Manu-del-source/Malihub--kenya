@@ -1,17 +1,24 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
-import { rateLimit } from "@/lib/rate-limit";
+import { rateLimit, type RateLimitResult } from "@/lib/rate-limit";
+import { requestSource } from "@/lib/request-source";
 
-export async function guardPublicSearch(request: NextRequest): Promise<NextResponse | null> {
-  // Vercel supplies this header; do not trust arbitrary X-Forwarded-For.
-  const source = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+async function guard(request: Pick<NextRequest, "headers">, check: (source: string) => Promise<RateLimitResult>, error: string) {
   try {
-    const result = await rateLimit.search(source);
-    if (!result.success) return NextResponse.json({ success: false, error: "Too many search requests." }, {
+    const result = await check(requestSource(request.headers));
+    if (!result.success) return NextResponse.json({ success: false, error }, {
       status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((result.reset - Date.now()) / 1000))) },
     });
   } catch {
-    // Search is public and read-only; keep catalogue available if Redis has an outage.
+    // Public, low-risk reads remain available during Redis outages.
   }
   return null;
+}
+
+export function guardPublicApi(request: Pick<NextRequest, "headers">) {
+  return guard(request, rateLimit.api, "Too many requests.");
+}
+
+export async function guardPublicSearch(request: NextRequest): Promise<NextResponse | null> {
+  return await guardPublicApi(request) ?? await guard(request, rateLimit.search, "Too many search requests.");
 }

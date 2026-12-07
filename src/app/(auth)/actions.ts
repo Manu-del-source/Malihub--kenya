@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { authRateLimit } from "@/lib/auth-rate-limit";
 import { logServerError } from "@/lib/safe-log";
 
 import {
@@ -108,6 +109,9 @@ export async function signUpAction(
     };
   }
 
+  const limited = await authRateLimit("signup", parsed.data.email);
+  if (limited) return { success: false, error: limited };
+
   const { email, password } = parsed.data;
 
   // The provider requires a non-empty display name (`neon_auth.user.name` is
@@ -161,6 +165,9 @@ export async function signInAction(
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
+
+  const limited = await authRateLimit("login", parsed.data.email);
+  if (limited) return { success: false, error: limited };
 
   const { data: identity, failure } = await providerSignIn(parsed.data);
 
@@ -311,6 +318,9 @@ export async function forgotPasswordAction(
     };
   }
 
+  const limited = await authRateLimit("reset-request", parsed.data.email);
+  if (limited) return { success: false, error: limited };
+
   const origin = await getOrigin();
 
   const { failure } = await providerRequestPasswordReset({
@@ -363,6 +373,9 @@ export async function resetPasswordAction(
     };
   }
 
+  const limited = await authRateLimit("reset-complete");
+  if (limited) return { success: false, error: limited };
+
   const { failure } = await providerResetPassword({
     newPassword: parsed.data.password,
     token: trimmedToken,
@@ -406,6 +419,9 @@ export async function resendVerificationAction(
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
+
+  const limited = await authRateLimit("verify-send", parsed.data.email);
+  if (limited) return { success: false, error: limited };
 
   const normalized = parsed.data.email;
   const origin = await getOrigin();
@@ -458,6 +474,9 @@ export async function sendVerificationCodeAction(email: string): Promise<ApiResu
     };
   }
 
+  const limited = await authRateLimit("verify-send", parsed.data.email);
+  if (limited) return { success: false, error: limited };
+
   const { failure } = await providerSendVerificationCode({ email: parsed.data.email });
   if (failure) {
     return { success: false, error: failure.message };
@@ -486,6 +505,9 @@ export async function verifyEmailWithCodeAction(
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
+
+  const limited = await authRateLimit("verify-check", parsed.data.email);
+  if (limited) return { success: false, error: limited };
 
   const { data: verified, failure } = await providerVerifyEmailWithCode({
     email: parsed.data.email,

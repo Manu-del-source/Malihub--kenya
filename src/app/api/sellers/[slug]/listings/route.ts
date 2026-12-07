@@ -1,8 +1,11 @@
+import { guardPublicApi } from "@/lib/public-search-guard";
 import { logServerError } from "@/lib/safe-log";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicStorefront } from "@/lib/catalog/seller-storefront";
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const limited = await guardPublicApi(request);
+  if (limited) return limited;
   try {
     const store = await getPublicStorefront((await params).slug);
     if (!store) return NextResponse.json({ success: false, error: "Seller not found." }, { status: 404 });

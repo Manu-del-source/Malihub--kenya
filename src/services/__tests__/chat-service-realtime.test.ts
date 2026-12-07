@@ -140,6 +140,8 @@ const redisProxy = {
 };
 
 mock.module("server-only", { namedExports: {} });
+let messageAllowed = true;
+mock.module("@/lib/rate-limit", { namedExports: { rateLimit: { chatSend: async () => ({ success: messageAllowed }) } } });
 mock.module("@/lib/prisma", { namedExports: { prisma: prismaProxy } });
 mock.module("@/lib/redis", { namedExports: { getRedis: () => redisProxy } });
 mock.module("@/services/notification-service", { namedExports: { notifyUser: async () => undefined } });
@@ -152,6 +154,7 @@ before(async () => {
 
 beforeEach(() => {
   timeline = [];
+  messageAllowed = true;
   db.chat = { buyerId: USER_A, sellerId: USER_B };
   db.blocked = false;
   db.insertThrows = false;
@@ -171,6 +174,12 @@ describe("chat-service — database first, Redis second", () => {
       "db:commit",
       `redis:publish:${EVENTS_CHANNEL}`,
     ]);
+  });
+
+  it("does not persist or publish when the shared sender allowance is exhausted", async () => {
+    messageAllowed = false;
+    await assert.rejects(() => service.sendMessage({ chatId: CHAT_1, senderId: USER_A, content: "hi" }), /too fast/);
+    assert.deepEqual(timeline, []);
   });
 
   it("publishes nothing when the write fails (the HTTP path still reports the error)", async () => {

@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { withAccountRls } from "@/lib/account-rls";
 import { sendEmail } from "@/services/email-service";
 import { NotificationEmail } from "@/emails/notification-email";
 import type { NotificationType } from "@prisma/client";
@@ -57,19 +58,19 @@ export async function notifyUser(params: {
 }
 
 export async function markNotificationRead(userId: string, notificationId: string) {
-  await prisma.notification.updateMany({
+  await withAccountRls(userId, (tx) => tx.notification.updateMany({
     where: { id: notificationId, userId },
     data: { isRead: true },
-  });
+  }));
 }
 
 export async function markAllNotificationsRead(userId: string) {
-  await prisma.notification.updateMany({
+  await withAccountRls(userId, (tx) => tx.notification.updateMany({
     where: { userId, isRead: false },
     data: { isRead: true },
-  });
+  }));
 }
 
 export async function getUnreadNotificationCount(userId: string) {
-  return prisma.notification.count({ where: { userId, isRead: false } });
+  return withAccountRls(userId, (tx) => tx.notification.count({ where: { userId, isRead: false } }));
 }

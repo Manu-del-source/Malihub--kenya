@@ -128,10 +128,14 @@ export const getAuthContext = cache(async (): Promise<AuthContext> => {
   }
 });
 
-/** The current user, or `null`. Never throws. */
+/** Current usable application user. A disabled/banned account must never
+ * be returned to a caller that interprets a mapped user as permission.
+ * Keep unmapped provider identities available for legitimate onboarding.
+ * Guards that need the exact failure reason use getAuthContext directly.
+ */
 export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
   const context = await getAuthContext();
-  if (!context.identity) return null;
+  if (!context.identity || context.user?.isBanned || context.user?.isActive === false) return null;
   return { identity: context.identity, user: context.user };
 }
 
@@ -190,7 +194,7 @@ export async function requireActionIdentity(): Promise<ActionIdentity> {
     return { ok: false, error: context.failure.message, failure: context.failure };
   }
 
-  if (context.user?.isBanned) {
+  if (context.user?.isBanned || context.user?.isActive === false) {
     const failure = authFailure("account_banned");
     return { ok: false, error: failure.message, failure };
   }

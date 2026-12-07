@@ -1,9 +1,12 @@
+import { guardPublicSearch } from "@/lib/public-search-guard";
 import { logServerError } from "@/lib/safe-log";
 import { NextResponse, type NextRequest } from "next/server";
 import { searchParamsSchema } from "@/lib/validations/listing";
 import { searchListings } from "@/services/search-service";
 
 export async function GET(request: NextRequest) {
+  const limited = await guardPublicSearch(request);
+  if (limited) return limited;
   const { searchParams } = new URL(request.url);
 
   const parsed = searchParamsSchema.safeParse({

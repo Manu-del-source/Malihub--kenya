@@ -7,7 +7,7 @@ import { supportWhatsAppUrl, SUPPORT_WHATSAPP_DISPLAY } from "@/lib/support";
 
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: string[] };
 
-const STORAGE_KEY = "malihub:malibot:conversation:v1";
+const LEGACY_STORAGE_KEY = "malihub:malibot:conversation:v1";
 const SUGGESTIONS = [
   "How do I track my order?",
   "I have a payment problem",
@@ -29,30 +29,11 @@ export function MaliBot() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(STORAGE_KEY);
-      if (!saved) return;
-      const parsed = JSON.parse(saved) as Message[];
-      if (Array.isArray(parsed) && parsed.length > 0 && parsed.length <= 25) {
-        const safe = parsed.filter((m) =>
-          m && typeof m.id === "string" &&
-          (m.role === "user" || m.role === "assistant") &&
-          typeof m.content === "string"
-        );
-        if (safe.length) setMessages(safe);
-      }
-    } catch {
-      sessionStorage.removeItem(STORAGE_KEY);
-    }
+    try { sessionStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* storage unavailable */ }
   }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-25)));
-    } catch {
-      // Conversation still works when browser storage is unavailable.
-    }
   }, [messages]);
 
   async function sendMessage(value: string) {
@@ -72,10 +53,7 @@ export function MaliBot() {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
-          messages: next
-            .filter((message) => message.id !== "greeting")
-            .slice(-12)
-            .map(({ role, content: text }) => ({ role, content: text })),
+          messages: [{ role: "user", content }],
         }),
       });
       const payload = await response.json() as { success?: boolean; reply?: string; error?: string; sources?: string[] };
@@ -121,6 +99,7 @@ export function MaliBot() {
         </a>
       </header>
 
+      <p className="px-4 py-2 text-xs text-muted-foreground">General questions may be processed by Google Gemini. Order lookups stay on MaliHub. Never enter passwords, PINs, payment details or private contact information.</p>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
         {messages.map((message) => (
           <div key={message.id} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { withAccountRls } from "@/lib/account-rls";
 import { getChatMessages, isUserBlocked } from "@/services/chat-service";
 import { ChatThread } from "@/components/messaging/chat-thread";
 
@@ -62,14 +63,14 @@ export default async function ChatThreadPage({
   // authenticated recipient of a NEW_MESSAGE notification for this exact URL.
   // Everyone else still gets a 404, so chat IDs cannot be used to probe records.
   if (!chat) {
-    const ownsStaleNotification = await prisma.notification.findFirst({
+    const ownsStaleNotification = await withAccountRls(user.id, (tx) => tx.notification.findFirst({
       where: {
         userId: user.id,
         type: "NEW_MESSAGE",
         linkUrl: `/messages/${chatId}`,
       },
       select: { id: true },
-    });
+    }));
 
     if (!ownsStaleNotification) notFound();
     return <UnavailableConversation />;

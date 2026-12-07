@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { withAccountRls } from "@/lib/account-rls";
 import { logServerError } from "@/lib/safe-log";
 import { NOTIFICATION_VIEW_SELECT, toNotificationView } from "@/lib/notifications/notification-view";
 
@@ -12,15 +12,15 @@ export async function GET() {
   }
 
   try {
-    const [notifications, unreadCount] = await Promise.all([
-      prisma.notification.findMany({
+    const [notifications, unreadCount] = await withAccountRls(user.id, async (tx) => Promise.all([
+      tx.notification.findMany({
         where: { userId: user.id },
         orderBy: { createdAt: "desc" },
         take: 10,
         select: NOTIFICATION_VIEW_SELECT,
       }),
-      prisma.notification.count({ where: { userId: user.id, isRead: false } }),
-    ]);
+      tx.notification.count({ where: { userId: user.id, isRead: false } }),
+    ]));
 
     return NextResponse.json({ success: true, data: { notifications: notifications.map(toNotificationView), unreadCount } });
   } catch (error) {

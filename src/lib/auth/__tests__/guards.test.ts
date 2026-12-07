@@ -134,6 +134,19 @@ describe("getCurrentUser — the read every guard is built on", () => {
     assert.equal(current.user, null);
   });
 
+  it("denies a banned account even with a valid provider session", async () => {
+    seedAccount({ isBanned: true });
+    const { getCurrentUser } = await loadAuth();
+    assert.equal(await getCurrentUser(), null);
+  });
+
+  it("denies a disabled account even with a valid provider session", async () => {
+    seedAccount({ isActive: false });
+    const { getCurrentUser, requireActionIdentity } = await loadAuth();
+    assert.equal(await getCurrentUser(), null);
+    assert.equal((await requireActionIdentity()).ok, false);
+  });
+
   it("does not write anything — reading a session never provisions", async () => {
     provider.session = makeIdentity();
     const { getCurrentUser } = await loadAuth();

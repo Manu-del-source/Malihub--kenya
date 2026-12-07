@@ -32,10 +32,16 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: backend/requirements.lock.txt
 
       - name: Install backend and development dependencies
-        run: python -m pip install -e ".[dev]"
+        run: |
+          test "$(grep -c '^[a-zA-Z0-9_-].*==' requirements.lock.txt)" -gt 10
+          python -m pip install -r requirements.lock.txt
+          python -m pip install --no-deps -e ".[dev]"
+
+      - name: Dependency vulnerability audit
+        run: pipx run pip-audit --no-deps -r requirements.lock.txt
 
       - name: Ruff
         run: ruff check app tests

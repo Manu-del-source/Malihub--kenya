@@ -14,8 +14,8 @@ const enquirySchema = z.object({
   phone: z.string().trim().min(7).max(40),
   location: z.string().trim().max(120).optional().default(""),
   categories: z.array(z.string().trim().min(2).max(80)).min(1).max(8),
-  catalogueUrl: z.string().trim().url().max(2048).optional().or(z.literal("")),
-  websiteUrl: z.string().trim().url().max(2048).optional().or(z.literal("")),
+  catalogueUrl: z.string().trim().url().max(2048).refine((value) => { try { return new URL(value).protocol === "https:"; } catch { return false; } }, "Use an HTTPS link.").optional().or(z.literal("")),
+  websiteUrl: z.string().trim().url().max(2048).refine((value) => { try { return new URL(value).protocol === "https:"; } catch { return false; } }, "Use an HTTPS link.").optional().or(z.literal("")),
   message: z.string().trim().max(2000).optional().default(""),
   consent: z.literal(true),
   // Honeypot. Real visitors never see or fill this field.

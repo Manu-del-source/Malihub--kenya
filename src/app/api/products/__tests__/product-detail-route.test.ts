@@ -113,7 +113,7 @@ beforeEach(() => {
 describe("GET /api/products/[id] — drafts are not public", () => {
   it("returns a public DTO without ownership, supplier, or storage identifiers", async () => {
     const product = seedListing("ACTIVE");
-    const response = await route.GET(new NextRequest(`http://localhost/api/products/${product.id}`), {
+    const response = await route.GET(new NextRequest(`http://localhost:3000/api/products/${product.id}`), {
       params: Promise.resolve({ id: product.id }),
     });
     assert.equal(response.status, 200);
@@ -130,7 +130,7 @@ describe("GET /api/products/[id] — drafts are not public", () => {
 
   it("answers 404 to an anonymous visitor for a draft listing", async () => {
     const product = seedListing("DRAFT");
-    const response = await route.GET(new NextRequest(`http://localhost/api/products/${product.id}`), {
+    const response = await route.GET(new NextRequest(`http://localhost:3000/api/products/${product.id}`), {
       params: Promise.resolve({ id: product.id }),
     });
     assert.equal(response.status, 404);
@@ -140,7 +140,7 @@ describe("GET /api/products/[id] — drafts are not public", () => {
     const product = seedListing("DRAFT");
     sessionUser = { id: OTHER, email: "other@example.com", role: "BUYER" };
 
-    const response = await route.GET(new NextRequest(`http://localhost/api/products/${product.id}`), {
+    const response = await route.GET(new NextRequest(`http://localhost:3000/api/products/${product.id}`), {
       params: Promise.resolve({ id: product.id }),
     });
     assert.equal(response.status, 404);
@@ -150,7 +150,7 @@ describe("GET /api/products/[id] — drafts are not public", () => {
     const product = seedListing("DRAFT");
     sessionUser = { id: OWNER, email: "owner@example.com", role: "SELLER" };
 
-    const response = await route.GET(new NextRequest(`http://localhost/api/products/${product.id}`), {
+    const response = await route.GET(new NextRequest(`http://localhost:3000/api/products/${product.id}`), {
       params: Promise.resolve({ id: product.id }),
     });
     assert.equal(response.status, 200);
@@ -164,7 +164,7 @@ describe("GET /api/products/[id] — drafts are not public", () => {
     sessionUser = { id: OTHER, email: "admin@example.com", role: "ADMIN" };
     isAdmin = true;
 
-    const response = await route.GET(new NextRequest(`http://localhost/api/products/${product.id}`), {
+    const response = await route.GET(new NextRequest(`http://localhost:3000/api/products/${product.id}`), {
       params: Promise.resolve({ id: product.id }),
     });
     assert.equal(response.status, 200);
@@ -173,7 +173,7 @@ describe("GET /api/products/[id] — drafts are not public", () => {
   it("answers 200 to anyone for an ACTIVE listing", async () => {
     const product = seedListing("ACTIVE");
 
-    const response = await route.GET(new NextRequest(`http://localhost/api/products/${product.id}`), {
+    const response = await route.GET(new NextRequest(`http://localhost:3000/api/products/${product.id}`), {
       params: Promise.resolve({ id: product.id }),
     });
     assert.equal(response.status, 200);
@@ -188,7 +188,7 @@ describe("GET /api/products/[id] — drafts are not public", () => {
       id: "image-1", productId: product.id, url: "https://images.example/item.jpg",
       cloudinaryId: "private-storage-id", sortOrder: 0, isPrimary: true,
     });
-    const response = await route.GET(new NextRequest(`http://localhost/api/products/${product.id}`), {
+    const response = await route.GET(new NextRequest(`http://localhost:3000/api/products/${product.id}`), {
       params: Promise.resolve({ id: product.id }),
     });
     const { data } = await response.json();
@@ -269,7 +269,7 @@ describe("DELETE /api/products/[id] — session + origin gates", () => {
 
     const headers = new Headers({ host: "localhost:3000", origin: "https://evil.example" });
     const response = await route.DELETE(
-      new NextRequest(`http://localhost/api/products/${product.id}`, { method: "DELETE", headers }),
+      new NextRequest(`http://localhost:3000/api/products/${product.id}`, { method: "DELETE", headers }),
       { params: Promise.resolve({ id: product.id }) }
     );
     assert.equal(response.status, 403);
@@ -280,7 +280,7 @@ describe("DELETE /api/products/[id] — session + origin gates", () => {
     const product = seedListing("ACTIVE");
     const headers = new Headers({ host: "localhost:3000", origin: "http://localhost:3000" });
     const response = await route.DELETE(
-      new NextRequest(`http://localhost/api/products/${product.id}`, { method: "DELETE", headers }),
+      new NextRequest(`http://localhost:3000/api/products/${product.id}`, { method: "DELETE", headers }),
       { params: Promise.resolve({ id: product.id }) }
     );
     assert.equal(response.status, 401);
@@ -292,7 +292,7 @@ describe("DELETE /api/products/[id] — session + origin gates", () => {
 
     const headers = new Headers({ host: "localhost:3000", origin: "http://localhost:3000" });
     const response = await route.DELETE(
-      new NextRequest(`http://localhost/api/products/${product.id}`, { method: "DELETE", headers }),
+      new NextRequest(`http://localhost:3000/api/products/${product.id}`, { method: "DELETE", headers }),
       { params: Promise.resolve({ id: product.id }) }
     );
     assert.equal(response.status, 403);
@@ -306,7 +306,7 @@ describe("DELETE /api/products/[id] — session + origin gates", () => {
 
     const headers = new Headers({ host: "localhost:3000", origin: "http://localhost:3000" });
     const response = await route.DELETE(
-      new NextRequest(`http://localhost/api/products/${product.id}`, { method: "DELETE", headers }),
+      new NextRequest(`http://localhost:3000/api/products/${product.id}`, { method: "DELETE", headers }),
       { params: Promise.resolve({ id: product.id }) }
     );
     assert.equal(response.status, 200);

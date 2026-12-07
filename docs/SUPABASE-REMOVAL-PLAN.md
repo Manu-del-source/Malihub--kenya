@@ -1,5 +1,7 @@
 # Supabase Removal — Migration Plan (Phase 1 audit output)
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](README.md) for active architecture, deployment, payments and security.
+
 > **Phase status:** Phases 2 (avatars → Cloudinary) and 3 (chat realtime →
 > FastAPI WebSocket + Redis) are implemented; **Phase 4 (dependency removal) is
 > complete as of 2026-10-12 on branch `arena/174af3cf-malihub-kenya`.** What was

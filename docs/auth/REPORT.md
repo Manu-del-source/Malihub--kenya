@@ -1,5 +1,7 @@
 # MaliHub Kenya — Neon Auth Migration: Final Report
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](../README.md) for active architecture, deployment, payments and security.
+
 **Branch:** `arena/01a0d6e7-malihub-kenya` · **Commit:** `3836237`
 **Nothing pushed, merged, or deployed.** No production environment variable was
 changed and no existing user was migrated.

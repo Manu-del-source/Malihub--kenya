@@ -1,5 +1,7 @@
 # Neon Managed Better Auth — proof-of-concept report
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](../README.md) for active architecture, deployment, payments and security.
+
 > ## ⚠️ SUPERSEDED — historical document
 >
 > This report describes a proof of concept that **has been deleted**. The routes

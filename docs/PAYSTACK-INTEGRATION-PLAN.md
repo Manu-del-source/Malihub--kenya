@@ -1,5 +1,7 @@
 # Paystack integration plan — MaliHub Kenya
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](README.md) for active architecture, deployment, payments and security.
+
 ## Status — IMPLEMENTED (Phase 10)
 
 Phases A, B and C of the rollout are done; Paystack is the active payment

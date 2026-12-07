@@ -1,5 +1,7 @@
 # MaliHub Kenya — existing auth architecture audit
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](../README.md) for active architecture, deployment, payments and security.
+
 > ## ⚠️ SUPERSEDED — historical document
 >
 > This audit describes the Supabase Auth implementation as it stood **before**

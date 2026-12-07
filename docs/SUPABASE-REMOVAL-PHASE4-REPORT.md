@@ -1,5 +1,7 @@
 # Supabase removal — Phase 4 completion report
 
+> **Historical reference.** Preserved for implementation history; do not use as current setup or production status. See the [current documentation index](README.md) for active architecture, deployment, payments and security.
+
 **Date:** 2026-10-12 · **Branch:** `arena/174af3cf-malihub-kenya` · **Phase:** 4 of
 [`SUPABASE-REMOVAL-PLAN.md`](./SUPABASE-REMOVAL-PLAN.md) (dependency + dead-code
 removal, after Phases 2–3 were implemented and verified).

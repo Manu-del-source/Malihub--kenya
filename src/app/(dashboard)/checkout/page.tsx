@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { CheckoutView } from "@/components/shell/buyer/checkout-view";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { withAddressRls } from "@/lib/address-rls";
 import { getCart } from "@/services/cart-service";
 import { estimateCountyDelivery } from "@/modules/orders/delivery-pricing";
 import { buildCheckoutSummary } from "@/lib/payments/checkout-summary";
@@ -45,7 +46,7 @@ export default async function CheckoutPage() {
 
   const [cart, addresses] = await Promise.all([
     getCart(prisma, user.id),
-    prisma.deliveryAddress.findMany({
+    withAddressRls(user.id, (tx) => tx.deliveryAddress.findMany({
       where: { userId: user.id },
       orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
       select: {
@@ -53,7 +54,7 @@ export default async function CheckoutPage() {
         subCounty: true, town: true, area: true, building: true, landmark: true,
         isDefault: true,
       },
-    }),
+    })),
   ]);
 
   const summary = buildCheckoutSummary(cart.items);

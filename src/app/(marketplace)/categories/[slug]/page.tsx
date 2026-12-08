@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { SearchFiltersSidebar } from "@/components/marketplace/search-filters-sidebar";
+import { CategoryBuyingGuide } from "@/components/marketplace/category-buying-guide";
 import { SearchResultsGrid } from "@/components/marketplace/search-results-grid";
 import { SortDropdownWrapper } from "@/components/marketplace/sort-dropdown-wrapper";
 import { searchParamsSchema } from "@/lib/validations/listing";
@@ -28,9 +29,13 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
   const populated = !filtered && (await searchListings({ category: slug, sort: "newest" }, 1)).items.length > 0;
 
   return {
-    title: `${category.name} in Kenya`,
+    title: slug === "home-appliances" ? "Home Appliance Prices in Kenya"
+      : slug === "electronics" ? "Electronics & Tool Prices in Kenya"
+      : `${category.name} in Kenya`,
     ...(!populated ? { robots: { index: false, follow: true } } : {}),
-    description: `Explore ${category.name} from Kenyan sellers on MaliHub. Compare available listings and prices, filter by condition and location, and shop securely.`,
+    description: slug === "home-appliances"
+      ? "Compare home appliance prices in Kenya on MaliHub. Browse available listings, check product sizes and specifications, and compare seller prices."
+      : `Explore ${category.name} from Kenyan sellers on MaliHub. Compare available listings and prices, filter by condition and location, and shop securely.`,
     alternates: { canonical: `/categories/${slug}` },
   };
 }
@@ -116,6 +121,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             initialNextCursor={result.nextCursor}
             initialHasMore={result.hasMore}
           />
+          {!hasCatalogFilters(rawParams) && <CategoryBuyingGuide slug={slug} products={result.items} />}
         </div>
       </div>
     </Container>

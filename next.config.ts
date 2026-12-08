@@ -121,6 +121,8 @@ const nextConfig: NextConfig = {
 };
 
 export default withSentryConfig(nextConfig, {
+  // Send directly to GlitchTip; never generate an SDK proxy endpoint.
+  tunnelRoute: false,
   telemetry: false,
   sourcemaps: { disable: true },
   release: { create: false, finalize: false },

@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { glitchtipEnabled, sanitizeErrorEvent } from "./glitchtip";
 
 test("GlitchTip is restricted to the production project host", () => {
@@ -60,4 +64,25 @@ test("only an allowlisted, privacy-minimized error is forwarded", () => {
     sanitizeErrorEvent({ type: undefined, message: "secret" }, "nextjs-server"),
     null,
   );
+});
+
+test("a Vercel build never generates an SDK tunnel route", () => {
+  const project = mkdtempSync(join(tmpdir(), "malihub-monitoring-"));
+  try {
+    mkdirSync(join(project, "src/app"), { recursive: true });
+    const configPath = resolve("next.config.ts");
+    const script = `process.chdir(${JSON.stringify(project)}); require(${JSON.stringify(configPath)});`;
+    const result = spawnSync(
+      process.execPath,
+      ["--import", "tsx", "-e", script, "build"],
+      {
+        env: { ...process.env, VERCEL: "1", VERCEL_ENV: "preview" },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(join(project, "src/app/sentry-tunnel")), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
 });

@@ -42,7 +42,7 @@ function openSellerCentreInBrowser(pathname: string): void {
  * The installed app keeps the high-frequency product workflows available.
  * Registration, onboarding and the wider Seller Centre remain browser-first.
  */
-export function SellerBrowserGate({ children }: { children: ReactNode }) {
+export function SellerBrowserGate({ children, renderPublicContent = false }: { children: ReactNode; renderPublicContent?: boolean }) {
   const [standalone, setStandalone] = useState<boolean | null>(null);
   const pathname = usePathname();
 
@@ -51,6 +51,7 @@ export function SellerBrowserGate({ children }: { children: ReactNode }) {
   }, []);
 
   if (standalone === null) {
+    if (renderPublicContent) return children;
     return <div className="min-h-[55svh] bg-background" aria-label="Loading MaliHub" />;
   }
 

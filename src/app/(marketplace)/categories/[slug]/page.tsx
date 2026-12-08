@@ -11,6 +11,7 @@ import { getActiveCategoryOptions } from "@/services/category-service";
 import { toListingCardData } from "@/lib/mappers";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { hasCatalogFilters } from "@/lib/seo/catalog";
 import { prisma } from "@/lib/prisma";
 
 type CategoryPageProps = {
@@ -18,14 +19,17 @@ type CategoryPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
   if (slug === "vehicles" || slug === "property") return { robots: { index: false, follow: false } };
-  const category = await prisma.category.findUnique({ where: { slug }, select: { name: true } });
-  if (!category) return {};
+  const category = await prisma.category.findUnique({ where: { slug, isActive: true }, select: { name: true } });
+  if (!category) return { robots: { index: false, follow: false } };
+  const filtered = hasCatalogFilters(await searchParams);
+  const populated = !filtered && (await searchListings({ category: slug, sort: "newest" }, 1)).items.length > 0;
 
   return {
-    title: category.name,
+    title: `${category.name} in Kenya`,
+    ...(!populated ? { robots: { index: false, follow: true } } : {}),
     description: `Explore ${category.name} from Kenyan sellers on MaliHub. Compare available listings and prices, filter by condition and location, and shop securely.`,
     alternates: { canonical: `/categories/${slug}` },
   };
@@ -81,6 +85,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             {result.items.length > 0 ? "Showing active listings" : "No listings found in this category yet"}
           </p>
         </div>
+        <Link href="/marketplace" className="text-sm text-primary hover:underline">Browse all products</Link>
         <Suspense fallback={null}>
           <SortDropdownWrapper currentSort={searchInput.sort} />
         </Suspense>

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LogOut, Search, ShoppingCart, UserRound } from "lucide-react";
 import { Container } from "@/components/ui/container";
@@ -11,6 +12,8 @@ import { signOutAction } from "@/app/(auth)/actions";
 import { DashboardNavLinks } from "@/components/shell/dashboard-nav-links";
 import { MobileBottomNav } from "@/components/shell/mobile-bottom-nav";
 import { buildDashboardNav } from "@/lib/dashboard-nav";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireUser();

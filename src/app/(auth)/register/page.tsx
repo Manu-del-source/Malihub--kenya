@@ -7,6 +7,7 @@ import { AuthDivider } from "@/components/auth/auth-divider";
 import { RegisterForm } from "@/components/auth/register-form";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/register" },
   title: "Create your account",
   description: "Create a free MaliHub Kenya account to buy or sell.",
 };

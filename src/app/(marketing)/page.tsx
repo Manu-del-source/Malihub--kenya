@@ -5,7 +5,7 @@ import { MarketplaceBrowser } from "@/components/marketplace/marketplace-browser
 import styles from "./homepage.module.css";
 
 export const metadata: Metadata = {
-  title: "MaliHub Kenya — Shop products from sellers across Kenya",
+  title: "Buy and sell products online in Kenya",
   description:
     "Discover products and local listings from independent sellers across Kenya. Compare prices, explore categories and connect directly with sellers.",
   alternates: { canonical: "/" },
@@ -23,10 +23,8 @@ const jsonLd = {
       description: "A Kenyan online marketplace connecting buyers with independent sellers and product listings across Kenya.",
       logo: `${APP_URL}/icons/logo.svg`,
       email: "support@malihubke.online",
-      telephone: "+254****7261",
       contactPoint: {
         "@type": "ContactPoint",
-        telephone: "+254****7261",
         email: "support@malihubke.online",
         contactType: "customer support",
       },

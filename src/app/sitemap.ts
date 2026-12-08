@@ -3,6 +3,7 @@ import { logServerError } from "@/lib/safe-log";
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { storefrontSlug } from "@/lib/catalog/storefront-slug";
+import { populatedCategorySlugs } from "@/lib/seo/catalog";
 import { productDetailPath } from "@/utils";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.malihubke.online";
@@ -18,7 +19,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: BASE_URL, changeFrequency: "daily", priority: 1 },
     { url: `${BASE_URL}/marketplace`, changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/search`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${BASE_URL}/seller-center`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${BASE_URL}/become-a-supplier`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE_URL}/contact`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE_URL}/support`, changeFrequency: "monthly", priority: 0.5 },
@@ -34,20 +36,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // deploy down with it. Degrade to the static routes instead: they are still
   // a valid sitemap, the next ISR revalidation (1h) regenerates the full one
   // once the database answers, and the failure is logged rather than swallowed.
-  let categories: { slug: string }[] = [];
+  let categories: { id: string; slug: string; parentId: string | null }[] = [];
+  let populatedCategories: { categoryId: string }[] = [];
   let products: { slug: string; updatedAt: Date }[] = [];
   let sellers: { id: string; businessName: string }[] = [];
   try {
-    [categories, products, sellers] = await Promise.all([
+    [categories, products, sellers, populatedCategories] = await Promise.all([
       prisma.category.findMany({
         where: { isActive: true, slug: { notIn: ["vehicles", "property"] } },
-        select: { slug: true },
+        select: { id: true, slug: true, parentId: true },
       }),
       prisma.product.findMany({
         where: {
           status: "ACTIVE",
           ...NON_DEMO_LISTING,
-          category: { slug: { notIn: ["vehicles", "property"] } },
+          category: { isActive: true, slug: { notIn: ["vehicles", "property"] } },
           OR: [
             { seller: { verificationStatus: "VERIFIED" } },
             { owner: { role: { in: ["ADMIN", "SUPER_ADMIN"] } } },
@@ -57,14 +60,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         take: 45000, // Sitemap protocol cap is 50k URLs per file
         orderBy: { updatedAt: "desc" },
       }),
-      prisma.seller.findMany({ where: { verificationStatus: "VERIFIED", user: { isActive: true, isBanned: false }, products: { some: { status: "ACTIVE", ...NON_DEMO_LISTING } } }, select: { id: true, businessName: true }, take: 4000 }),
+      prisma.seller.findMany({
+        where: {
+          OR: [{ verificationStatus: "VERIFIED" }, { user: { role: { in: ["ADMIN", "SUPER_ADMIN"] } } }],
+          user: { isActive: true, isBanned: false },
+          products: { some: { status: "ACTIVE", ...NON_DEMO_LISTING, category: { isActive: true, slug: { notIn: ["vehicles", "property"] } } } },
+        },
+        select: { id: true, businessName: true },
+        take: 4000,
+      }),
+      prisma.product.groupBy({
+        by: ["categoryId"],
+        where: {
+          status: "ACTIVE",
+          ...NON_DEMO_LISTING,
+          category: { isActive: true, slug: { notIn: ["vehicles", "property"] } },
+          OR: [{ seller: { verificationStatus: "VERIFIED" } }, { owner: { role: { in: ["ADMIN", "SUPER_ADMIN"] } } }],
+        },
+      }),
     ]);
   } catch (error) {
     logServerError("[sitemap] database unavailable — serving static routes only", error);
   }
 
-  const categoryRoutes: MetadataRoute.Sitemap = categories.map((c) => ({
-    url: `${BASE_URL}/categories/${c.slug}`,
+  const categoryRoutes: MetadataRoute.Sitemap = populatedCategorySlugs(categories, populatedCategories.map((c) => c.categoryId)).map((slug) => ({
+    url: `${BASE_URL}/categories/${slug}`,
     changeFrequency: "daily",
     priority: 0.7,
   }));

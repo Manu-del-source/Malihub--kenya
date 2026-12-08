@@ -8,6 +8,7 @@ import { AuthDivider } from "@/components/auth/auth-divider";
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/login" },
   title: "Sign in",
   description: "Sign in to your MaliHub Kenya account.",
 };

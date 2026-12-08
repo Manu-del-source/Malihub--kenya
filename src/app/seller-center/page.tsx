@@ -3,7 +3,8 @@ import { ArrowRight, PackageCheck, ShieldCheck, Store } from "lucide-react";
 import { Container } from "@/components/ui/container";
 
 export const metadata = {
-  title: "Sell on MaliHub — MaliHub Kenya",
+  title: "Sell products online in Kenya",
+  alternates: { canonical: "/seller-center" },
   description: "Join the MaliHub Seller Programme and reach buyers across Kenya.",
 };
 

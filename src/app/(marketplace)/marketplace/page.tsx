@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { hasCatalogFilters } from "@/lib/seo/catalog";
 import { Container } from "@/components/ui/container";
 import { MarketplaceBrowser } from "@/components/marketplace/marketplace-browser";
 
-export const metadata: Metadata = {
-  title: "Marketplace",
+const marketplaceMetadata: Metadata = {
+  title: "Shop online in Kenya",
   description: "Shop products from verified Kenyan sellers. Browse electronics, fashion, footwear, furniture and home essentials, compare prices and find products near you.",
   alternates: { canonical: "/marketplace" },
 };
@@ -11,6 +12,13 @@ export const metadata: Metadata = {
 type MarketplacePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({ searchParams }: MarketplacePageProps): Promise<Metadata> {
+  return {
+    ...marketplaceMetadata,
+    ...(hasCatalogFilters(await searchParams) ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 /**
  * The canonical marketplace route — product listing, search, category and

@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { productMetadata } from "@/lib/seo/product";
 import { ProductDetail } from "@/components/marketplace/product-detail";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewListing } from "@/lib/listing-visibility";
 import { getListingBySlug } from "@/services/search-service";
-import { isDemoListing } from "@/lib/catalog/demo-listings";
 import { productDetailPath } from "@/utils";
 
 /**
@@ -24,19 +24,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const product = await getListingBySlug(slug);
-  if (!product || !canViewListing(product, (await getCurrentUser())?.user)) return {};
-
-  return {
-    title: product.title,
-    alternates: { canonical: productDetailPath(product.slug) },
-    ...(isDemoListing(product.slug) || product.status !== "ACTIVE" ? { robots: { index: false, follow: false } } : {}),
-    description: product.description.slice(0, 160),
-    openGraph: {
-      title: product.title,
-      description: product.description.slice(0, 160),
-      images: product.images[0] ? [product.images[0].url] : [],
-    },
-  };
+  if (!product || !canViewListing(product, (await getCurrentUser())?.user)) {
+    return { robots: { index: false, follow: false } };
+  }
+  return productMetadata(product, canViewListing(product, null));
 }
 
 export default async function ProductDetailPage({

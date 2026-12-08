@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { productDetailPath } from "@/utils";
+import { productMetadata } from "@/lib/seo/product";
 import { ProductDetail } from "@/components/marketplace/product-detail";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewListing } from "@/lib/listing-visibility";
 import { getListingById } from "@/services/search-service";
 
 /**
- * Canonical product-detail route, addressed by the listing's id.
+ * Alternate product-detail route, addressed by the listing's id.
  *
  * `/products/[slug]` remains fully supported (notifications, sitemaps and
  * shared links keep resolving there); both routes render the SAME
@@ -24,17 +26,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { productId } = await params;
   const product = await getListingById(productId);
-  if (!product || !canViewListing(product, (await getCurrentUser())?.user)) return {};
-
-  return {
-    title: product.title,
-    description: product.description.slice(0, 160),
-    openGraph: {
-      title: product.title,
-      description: product.description.slice(0, 160),
-      images: product.images[0] ? [product.images[0].url] : [],
-    },
-  };
+  if (!product || !canViewListing(product, (await getCurrentUser())?.user)) {
+    return { robots: { index: false, follow: false } };
+  }
+  return productMetadata(product, canViewListing(product, null));
 }
 
 export default async function MarketplaceProductPage({
@@ -55,6 +50,6 @@ export default async function MarketplaceProductPage({
   }
 
   return (
-    <ProductDetail product={product} canonicalPath={`/marketplace/${product.id}`} />
+    <ProductDetail product={product} canonicalPath={productDetailPath(product.slug)} />
   );
 }

@@ -13,6 +13,9 @@ import { StartChatButton } from "@/components/marketplace/start-chat-button";
 import { getSimilarListings } from "@/services/search-service";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { canViewListing } from "@/lib/listing-visibility";
+import { productStructuredData, serializeJsonLd } from "@/lib/seo/product";
+import type { UserRole } from "@prisma/client";
 import { formatKes } from "@/utils";
 import type { ProductWithRelations } from "@/types";
 
@@ -27,7 +30,7 @@ export async function ProductDetail({
   product,
   canonicalPath,
 }: {
-  product: ProductWithRelations & { status: string; ownerId: string };
+  product: ProductWithRelations & { status: string; ownerId: string; ownerRole?: UserRole };
   canonicalPath: string;
 }) {
   const user = (await getCurrentUser())?.user;
@@ -44,8 +47,9 @@ export async function ProductDetail({
       : Promise.resolve(null),
   ]);
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://malihubke.online";
-  const canonicalUrl = `${appUrl}${canonicalPath}`;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.malihubke.online";
+  const canonicalUrl = new URL(canonicalPath, appUrl).href;
+  const structuredData = productStructuredData(product, canViewListing(product, null), appUrl);
   const isOwnListing = user?.id === product.ownerId;
   const isSold = product.status === "SOLD";
   const availableDetails = [
@@ -59,6 +63,7 @@ export async function ProductDetail({
 
   return (
     <>
+      {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />}
       <ViewTracker productId={product.id} />
       <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
         <Link href="/marketplace" className="transition-colors hover:text-primary">Marketplace</Link>

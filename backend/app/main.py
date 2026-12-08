@@ -61,6 +61,7 @@ from app.core.errors import (
 )
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
+from app.core.monitoring import configure_monitoring
 from app.core.redis import get_redis_gateway, reset_redis_gateway
 from app.core.security import get_token_verifier, reset_token_verifier
 from app.providers.payments.registry import get_payment_registry, reset_payment_registry
@@ -355,6 +356,7 @@ def _openapi_description(settings: Settings) -> str:
 
 
 #: What `uvicorn app.main:app` imports.
+configure_monitoring(get_settings())
 app = create_app()
 
 

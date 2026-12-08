@@ -1,4 +1,5 @@
 import "server-only";
+import { captureException } from "@sentry/nextjs";
 
 /** Never log provider responses, database errors, request bodies, or secrets.
  * Keep only a small allowlist of diagnostic Prisma codes. */
@@ -11,6 +12,8 @@ export function logServerError(label: string, error: unknown): void {
     : "unexpected";
   // Keep the format string constant: labels may contain user-controlled % sequences.
   console.error("%s", label, { code });
+  // The monitoring beforeSend allowlist removes messages and request data.
+  if (error instanceof Error && process.env.NEXT_PUBLIC_SENTRY_DSN) captureException(error);
 }
 
 type CloudinaryDiagnostic = {

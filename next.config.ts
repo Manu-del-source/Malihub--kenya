@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { resolveChatWebSocketBase } from "./src/lib/chat/ws-config";
 
 /**
@@ -34,6 +35,10 @@ import { resolveChatWebSocketBase } from "./src/lib/chat/ws-config";
 // NEXT_PUBLIC_ configuration. CSP permits no other WebSocket origin.
 const chatWebSocketOrigin = resolveChatWebSocketBase(process.env.NEXT_PUBLIC_CHAT_WS_BASE_URL)?.origin;
 
+const glitchtipOrigin = /^https:\/\/[a-f0-9]+@app\.glitchtip\.com\/\d+$/.test(process.env.NEXT_PUBLIC_SENTRY_DSN ?? "")
+  ? "https://app.glitchtip.com"
+  : undefined;
+
 const SECURITY_HEADERS: { key: string; value: string }[] = [
   {
     key: "Content-Security-Policy",
@@ -44,7 +49,7 @@ const SECURITY_HEADERS: { key: string; value: string }[] = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://stats.g.doubleclick.net https://www.google.co.ke",
       "font-src 'self' data:",
-      ["connect-src 'self' https://api.paystack.co https://checkout.paystack.com https://api.cloudinary.com https://res.cloudinary.com https://www.google.com https://analytics.google.com https://stats.g.doubleclick.net", chatWebSocketOrigin].filter(Boolean).join(" "),
+      ["connect-src 'self' https://api.paystack.co https://checkout.paystack.com https://api.cloudinary.com https://res.cloudinary.com https://www.google.com https://analytics.google.com https://stats.g.doubleclick.net", chatWebSocketOrigin, glitchtipOrigin].filter(Boolean).join(" "),
       "frame-src 'self' https://checkout.paystack.com https://upload-widget.cloudinary.com",
       "object-src 'none'",
       "frame-ancestors 'self'",
@@ -115,4 +120,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  // Send directly to GlitchTip; never generate an SDK proxy endpoint.
+  tunnelRoute: false,
+  telemetry: false,
+  sourcemaps: { disable: true },
+  release: { create: false, finalize: false },
+  silent: true,
+});

@@ -91,6 +91,7 @@ class Settings(BaseSettings):
     app_version: str = "0.8.0"
     environment: Environment = "development"
     debug: bool = False
+    sentry_dsn: SecretStr | None = None
     api_v1_prefix: str = "/api/v1"
     #: Bind address for `python -m uvicorn`. 0.0.0.0 so the app is reachable
     #: from outside a container; put a reverse proxy in front of it in

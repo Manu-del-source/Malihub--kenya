@@ -275,9 +275,15 @@ async function clearSessionBestEffort(reason: string): Promise<void> {
 export async function signInWithGoogleAction(next: string = "/complete-profile"): Promise<void> {
   const origin = await getOrigin();
   const target = safeInternalRedirect(next) ?? "/complete-profile";
+  // A first-time Google account may not have any MaliHub rows yet. Return
+  // through the profile page for seller destinations so its onboarding
+  // guard can provision the account and preserve the application link.
+  const callbackTarget = target === "/seller" || target.startsWith("/seller/")
+    ? `/complete-profile?redirectTo=${encodeURIComponent(target)}`
+    : target;
 
   const { data, failure } = await providerSignInWithGoogle({
-    callbackURL: `${origin}${target}`,
+    callbackURL: `${origin}${callbackTarget}`,
   });
 
   if (!data?.url) {

@@ -114,6 +114,17 @@ describe("completeProfileAction — first-time onboarding", () => {
     assert.equal(user.role, "BUYER");
   });
 
+  it("completes the buyer profile before returning to a seller application", async () => {
+    const { completeProfileAction } = await loadAction();
+
+    const result = await completeProfileAction(VALID_INPUT, "/seller/onboarding");
+
+    assertRedirect(result, "/seller/onboarding");
+    assert.equal([...store.tables.users.values()][0]?.role, "BUYER");
+    assert.equal([...store.tables.profiles.values()][0]?.onboarded, true);
+    assert.equal(store.tables.sellers.size, 0);
+  });
+
   it("rejects a forged seller intent instead of granting seller access", async () => {
     const { completeProfileAction } = await loadAction();
 

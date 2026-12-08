@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { Camera, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/utils";
@@ -11,7 +11,9 @@ const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** Only render browser-safe avatar URLs; never interpret an arbitrary value as markup. */
 function isSafePreviewUrl(value: string): boolean {
   try {
-    const url = new URL(value, window.location.origin);
+    // Persisted avatar URLs are absolute; the initial render must not depend
+    // on browser globals or produce different markup during hydration.
+    const url = new URL(value);
     return url.protocol === "https:" || url.protocol === "blob:";
   } catch {
     return false;

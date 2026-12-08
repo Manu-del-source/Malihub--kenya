@@ -5,7 +5,7 @@ See the [current user guide](handbook/USER_GUIDES.md) for the buyer, seller, adm
 ## Getting started
 
 1. Create a normal MaliHub customer account, or follow an administrator invitation.
-2. Open **Seller Centre** or the seller activation/onboarding flow available to your account.
+2. If signed in as a buyer, open **Account → Sell on MaliHub** to apply directly in the app or website. Otherwise, open the public **Seller Centre** or follow your seller invitation.
 3. Complete the seller application using accurate business information.
 4. Wait for MaliHub admin review. Seller publishing permissions are enabled only after approval.
 5. Once approved, add clear, current photos and truthful descriptions for each item.

@@ -467,6 +467,18 @@ describe("signInWithGoogleAction", () => {
     assert.equal(callbackURL, "https://malihub.test/buyer");
   });
 
+  it("returns Google seller sign-in through profile completion with the application destination", async () => {
+    const { signInWithGoogleAction } = await loadAction();
+
+    await assert.rejects(() => signInWithGoogleAction("/seller/onboarding"));
+
+    const [args] = provider.calls.signInWithGoogle![0]!;
+    assert.equal(
+      (args as { callbackURL: string }).callbackURL,
+      "https://malihub.test/complete-profile?redirectTo=%2Fseller%2Fonboarding"
+    );
+  });
+
   it("falls back to /complete-profile for an unsafe `next`", async () => {
     const { signInWithGoogleAction } = await loadAction();
 

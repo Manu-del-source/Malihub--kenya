@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "Become a seller — MaliHub" };
 export default async function SellerOnboardingPage() {
   const { user } = await requireUser();
   if (isAdministratorRole(user.role)) redirect("/admin/listings");
+  if (!user.onboarded) redirect("/complete-profile?redirectTo=%2Fseller%2Fonboarding");
 
   const [seller, profile] = await Promise.all([
     prisma.seller.findUnique({

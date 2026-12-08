@@ -13,6 +13,7 @@ import { completeProfileAction } from "@/app/(auth)/actions";
 import { FormField } from "@/components/auth/form-field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { completeProfileDefaults } from "@/components/auth/complete-profile-defaults";
 import { AvatarUpload } from "@/components/auth/avatar-upload";
 import { KENYA_COUNTIES } from "@/lib/constants";
 import { cn } from "@/utils";
@@ -36,12 +37,7 @@ export function CompleteProfileForm({
     formState: { errors, isSubmitting },
   } = useForm<CompleteProfileInput>({
     resolver: zodResolver(completeProfileSchema),
-    defaultValues: {
-      fullName: defaultFullName ?? "",
-      phone: "",
-      accountIntent: redirectTo?.startsWith("/seller/") ? "SELLER" : "BUYER",
-      avatarUrl: defaultAvatarUrl ?? "",
-    },
+    defaultValues: completeProfileDefaults(defaultFullName, defaultAvatarUrl),
   });
 
   const avatarUrl = watch("avatarUrl") ?? "";

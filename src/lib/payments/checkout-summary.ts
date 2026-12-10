@@ -25,6 +25,14 @@ export type CheckoutSummaryLine = {
   lineTotalCents: number;
   isAvailable: boolean;
   stockAvailable: number;
+  /** Supplier-sourced line: show availability, never a fabricated count. */
+  inventorySource?: "OWN_STOCK" | "SUPPLIER_STOCK";
+  quantityUnknown?: boolean;
+  availabilityLabel?: string | null;
+  /** Unknown-count supplier line whose seller confirmation is missing or
+   *  older than 48h — payment stays blocked until the seller confirms. */
+  requiresStockConfirmation?: boolean;
+  confirmationRequested?: boolean;
 };
 
 export type CheckoutSummaryGroup = {
@@ -40,6 +48,10 @@ export type CheckoutSummary = {
   sellerCount: number;
   itemCount: number;
   unavailableCount: number;
+  /** Available lines waiting on a seller availability confirmation. The pay
+   *  button stays disabled while this is above zero — `POST /api/orders`
+   *  rejects them with `confirmation_required` regardless. */
+  confirmationRequiredCount: number;
   subtotalCents: number;
   /**
    * What the buyer will pay. Delivery is arranged with the seller at this
@@ -57,6 +69,11 @@ export type CartLineLike = {
   unitPriceCents: number;
   isAvailable: boolean;
   stockAvailable: number;
+  inventorySource?: "OWN_STOCK" | "SUPPLIER_STOCK";
+  quantityUnknown?: boolean;
+  availabilityLabel?: string | null;
+  requiresStockConfirmation?: boolean;
+  confirmationRequested?: boolean;
   product: {
     title: string;
     slug: string;
@@ -88,6 +105,11 @@ export function buildCheckoutSummary(lines: readonly CartLineLike[]): CheckoutSu
       lineTotalCents,
       isAvailable: line.isAvailable,
       stockAvailable: line.stockAvailable,
+      inventorySource: line.inventorySource,
+      quantityUnknown: line.quantityUnknown,
+      availabilityLabel: line.availabilityLabel,
+      requiresStockConfirmation: line.requiresStockConfirmation,
+      confirmationRequested: line.confirmationRequested,
     });
     group.subtotalCents += lineTotalCents;
     groups.set(line.product.seller.id, group);
@@ -101,6 +123,9 @@ export function buildCheckoutSummary(lines: readonly CartLineLike[]): CheckoutSu
     sellerCount: ordered.length,
     itemCount: lines.length,
     unavailableCount: lines.filter((line) => !line.isAvailable).length,
+    confirmationRequiredCount: lines.filter(
+      (line) => line.isAvailable && line.requiresStockConfirmation
+    ).length,
     subtotalCents,
     totalCents: subtotalCents,
   };

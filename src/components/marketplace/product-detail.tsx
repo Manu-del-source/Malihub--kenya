@@ -9,6 +9,11 @@ import { ReportListingDialog } from "@/components/marketplace/report-listing-dia
 import { SimilarListings } from "@/components/marketplace/similar-listings";
 import { ViewTracker } from "@/components/marketplace/view-tracker";
 import { ProductPurchaseActions } from "@/components/marketplace/product-purchase-actions";
+import {
+  availabilityLabel,
+  isPurchasableAvailability,
+  isQuantityUnknown,
+} from "@/lib/inventory/supplier-stock";
 import { StartChatButton } from "@/components/marketplace/start-chat-button";
 import { getSimilarListings } from "@/services/search-service";
 import { getCurrentUser } from "@/lib/auth";
@@ -52,6 +57,14 @@ export async function ProductDetail({
   const structuredData = productStructuredData(product, canViewListing(product, null), appUrl);
   const isOwnListing = user?.id === product.ownerId;
   const isSold = product.status === "SOLD";
+  // Supplier-sourced listings show a confirmed availability label instead of
+  // a remaining count — an unknown count (quantity 0) must never render as
+  // "0 available" or, worse, as a fabricated number.
+  const supplierStock = product.inventorySource === "SUPPLIER_STOCK";
+  const quantityUnknown = isQuantityUnknown(product);
+  const supplierAvailabilityLabel = supplierStock
+    ? availabilityLabel(product.stockAvailability)
+    : null;
   const availableDetails = [
     product.brand ? ["Brand", product.brand] : null,
     product.size ? ["Size", product.size] : null,
@@ -84,7 +97,12 @@ export async function ProductDetail({
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 {isSold && <Badge variant="primary">Sold</Badge>}
                 <Badge>{CONDITION_LABEL[product.condition] ?? product.condition}</Badge>
-                {product.quantity > 1 && !isSold && <Badge>{product.quantity} available</Badge>}
+                {supplierStock && supplierAvailabilityLabel && !isSold && (
+                  <Badge>{supplierAvailabilityLabel}</Badge>
+                )}
+                {!supplierStock && product.quantity > 1 && !isSold && (
+                  <Badge>{product.quantity} available</Badge>
+                )}
               </div>
               <FavoriteButton productId={product.id} initialFavorited={isFavorited} size="lg" />
             </div>
@@ -112,7 +130,14 @@ export async function ProductDetail({
 
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-y border-border py-3 text-xs text-muted-foreground sm:text-sm">
               <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-primary" aria-hidden />{product.subCounty ? `${product.subCounty}, ` : ""}{product.county}</span>
-              <span className="inline-flex items-center gap-1.5"><Package className="h-4 w-4 text-primary" aria-hidden />{isSold ? "Sold out" : `${product.quantity} available`}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Package className="h-4 w-4 text-primary" aria-hidden />
+                {isSold
+                  ? "Sold out"
+                  : supplierStock
+                    ? (supplierAvailabilityLabel ?? "Availability confirmed before payment")
+                    : `${product.quantity} available`}
+              </span>
             </div>
 
             {availableDetails.length > 0 && (
@@ -129,6 +154,15 @@ export async function ProductDetail({
                   productId={product.id}
                   status={product.status}
                   stock={product.quantity}
+                  availability={
+                    supplierStock
+                      ? {
+                          label: supplierAvailabilityLabel ?? "Availability confirmed before payment",
+                          purchasable: isPurchasableAvailability(product.stockAvailability),
+                          quantityUnknown,
+                        }
+                      : undefined
+                  }
                   isLoggedIn={!!user}
                   redirectTo={canonicalPath}
                   title={product.title}

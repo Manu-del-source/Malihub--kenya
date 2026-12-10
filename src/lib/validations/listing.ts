@@ -47,7 +47,21 @@ export const listingSchema = z.object({
     unitPriceCents: z.coerce.number().int().min(100),
   })).max(8).default([]),
   isNegotiable: z.boolean().default(false),
-  quantity: z.coerce.number().int().min(1).max(9999).default(1),
+  // Exact remaining count. OWN_STOCK requires ≥ 1 (enforced below);
+  // SUPPLIER_STOCK may omit it entirely — the service then records 0, which
+  // means "exact supplier count unknown", never a fabricated number.
+  quantity: z.coerce.number().int().min(0).max(9999).optional(),
+  // Where the stock sits. Defaults to OWN_STOCK so every existing API client
+  // and test fixture keeps the exact-quantity behaviour it already has.
+  inventorySource: z.enum(["OWN_STOCK", "SUPPLIER_STOCK"]).default("OWN_STOCK"),
+  // Required for SUPPLIER_STOCK (enforced below); null for OWN_STOCK.
+  stockAvailability: z.enum(["IN_STOCK", "LIMITED_STOCK", "AVAILABLE_ON_ORDER", "OUT_OF_STOCK"]).optional(),
+  // Optional private supplier details — stored on listing_supplier_details,
+  // never exposed to buyers. Blank input clears each field.
+  supplierName: z.string().trim().max(120).optional().or(z.literal("")),
+  supplierContact: z.string().trim().max(160).optional().or(z.literal("")),
+  supplierReferenceCode: z.string().trim().max(80).optional().or(z.literal("")),
+  supplierPurchasePriceCents: z.coerce.number().int().min(0).max(999_999_999).optional().or(z.literal("")),
   county: z.enum(KENYA_COUNTIES, { error: "Select a county" }),
   town: z.string().trim().max(80).optional().or(z.literal("")),
   contactPreference: z.enum(["CALL", "WHATSAPP", "CHAT", "ANY"]).default("ANY"),
@@ -64,6 +78,43 @@ export const listingSchema = z.object({
     validateProductPriceTiers(input.priceCents, input.priceTiers);
   } catch (error) {
     ctx.addIssue({ code: "custom", path: ["priceTiers"], message: error instanceof Error ? error.message : "Invalid quantity prices." });
+  }
+
+  if (input.inventorySource === "OWN_STOCK") {
+    // Exact stock is mandatory for own inventory — never blank, never zero.
+    // `undefined` stays valid here (older API clients omit the field and the
+    // service defaults it to 1); an explicit 0/blank is the form's "cleared
+    // input" and must be rejected.
+    if (input.quantity != null && input.quantity < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["quantity"],
+        message: "Enter the exact available quantity (1 or more).",
+      });
+    }
+    // Availability only makes sense for supplier-sourced stock.
+    if (input.stockAvailability) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["stockAvailability"],
+        message: "Availability is only set for supplier stock.",
+      });
+    }
+  } else {
+    if (!input.stockAvailability) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["stockAvailability"],
+        message: "Select the current availability.",
+      });
+    }
+    if (input.quantity != null && input.quantity < 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["quantity"],
+        message: "Quantity cannot be negative.",
+      });
+    }
   }
 });
 

@@ -63,6 +63,7 @@ const LISTING_INPUT = {
   priceTiers: [],
   isNegotiable: false,
   quantity: 6,
+  inventorySource: "OWN_STOCK" as const,
   county: "Nairobi" as const,
   town: "Westlands",
   contactPreference: "ANY" as const,

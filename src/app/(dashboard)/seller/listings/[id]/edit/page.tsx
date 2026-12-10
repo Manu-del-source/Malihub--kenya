@@ -40,6 +40,16 @@ export default async function EditListingPage({
           supplier: { select: { name: true, region: true } },
         },
       },
+      // Private sourcing details — seller/admin only, never serialized to
+      // the browser beyond the explicit fields the form binds below.
+      supplierDetail: {
+        select: {
+          supplierName: true,
+          supplierContact: true,
+          supplierReferenceCode: true,
+          purchasePriceCents: true,
+        },
+      },
     },
   });
 
@@ -94,13 +104,22 @@ export default async function EditListingPage({
             priceCents: product.priceCents,
             priceTiers: product.priceTiers.map((tier) => ({ minQuantity: tier.minQuantity, unitPriceCents: tier.unitPriceCents })),
             isNegotiable: product.isNegotiable,
-            quantity: product.quantity,
+            // Unknown supplier count is stored as 0 — render it as an empty
+            // ("leave blank") field rather than a fabricated 0.
+            quantity: product.quantity > 0 ? product.quantity : undefined,
+            inventorySource: product.inventorySource,
+            stockAvailability: product.stockAvailability ?? undefined,
+            supplierName: product.supplierDetail?.supplierName ?? "",
+            supplierContact: product.supplierDetail?.supplierContact ?? "",
+            supplierReferenceCode: product.supplierDetail?.supplierReferenceCode ?? "",
+            supplierPurchasePriceCents: product.supplierDetail?.purchasePriceCents ?? undefined,
             county: product.county as ListingFormCounty,
             town: product.subCounty ?? "",
             contactPreference: product.contactPreference,
             images: product.images.map((img: { url: string; cloudinaryId: string }) => ({ url: img.url, cloudinaryId: img.cloudinaryId })),
             status: product.status === "ACTIVE" ? "ACTIVE" : "DRAFT",
           }}
+          lastStockConfirmedAt={product.stockConfirmedAt}
         />
       </div>
     </Container>

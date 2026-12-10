@@ -10,6 +10,7 @@ export function ProductPurchaseActions({
   productId,
   status,
   stock,
+  availability,
   isLoggedIn,
   redirectTo,
   chatAction,
@@ -20,6 +21,17 @@ export function ProductPurchaseActions({
   productId: string;
   status: string;
   stock: number;
+  /**
+   * Set for supplier-sourced listings: replaces the exact-count display and
+   * cap with the seller-confirmed availability. `quantityUnknown` listings
+   * have no remaining-count cap (there is no honest number to cap against)
+   * — checkout re-validates availability and the seller's confirmation.
+   */
+  availability?: {
+    label: string;
+    purchasable: boolean;
+    quantityUnknown: boolean;
+  };
   isLoggedIn: boolean;
   redirectTo: string;
   chatAction: ReactNode;
@@ -28,7 +40,14 @@ export function ProductPurchaseActions({
   priceTiers: ProductPriceTierInput[];
 }) {
   const [quantity, setQuantity] = useState(1);
-  const unavailable = status !== "ACTIVE" || stock < 1;
+  const unavailable =
+    status !== "ACTIVE" || (availability ? !availability.purchasable : stock < 1);
+  const maxQuantity = availability?.quantityUnknown ? 9999 : Math.max(1, stock);
+  const stockLabel = availability
+    ? availability.label
+    : stock > 0
+      ? `${stock} available`
+      : "Out of stock";
   const selectedUnitPrice = getUnitPriceCents(basePriceCents, priceTiers, quantity);
 
   function decrease() {
@@ -36,7 +55,7 @@ export function ProductPurchaseActions({
   }
 
   function increase() {
-    setQuantity((current) => Math.min(Math.max(1, stock), current + 1));
+    setQuantity((current) => Math.min(maxQuantity, current + 1));
   }
 
   return (
@@ -61,15 +80,23 @@ export function ProductPurchaseActions({
             <button
               type="button"
               onClick={increase}
-              disabled={quantity >= stock || unavailable}
+              disabled={quantity >= maxQuantity || unavailable}
               aria-label="Increase quantity"
               className="flex h-10 w-10 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Plus className="h-4 w-4" aria-hidden />
             </button>
           </div>
-          <span className="text-xs text-muted-foreground">{stock > 0 ? `${stock} available` : "Out of stock"}</span>
+          <span className="text-xs text-muted-foreground">{stockLabel}</span>
         </div>
+
+        {availability && availability.purchasable && (
+          <p className="text-xs leading-5 text-muted-foreground">
+            {availability.quantityUnknown
+              ? "Stock is held by our supplier — the seller confirms availability before your payment. Exact quantities aren't shown."
+              : "Availability is confirmed with the supplier before your payment."}
+          </p>
+        )}
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="min-w-0 flex-1">
@@ -77,6 +104,7 @@ export function ProductPurchaseActions({
               productId={productId}
               status={status}
               stock={stock}
+              purchasable={availability ? availability.purchasable : undefined}
               isLoggedIn={isLoggedIn}
               redirectTo={redirectTo}
               quantity={quantity}
@@ -99,6 +127,7 @@ export function ProductPurchaseActions({
                 productId={productId}
                 status={status}
                 stock={stock}
+                purchasable={availability ? availability.purchasable : undefined}
                 isLoggedIn={isLoggedIn}
                 redirectTo={redirectTo}
                 quantity={quantity}

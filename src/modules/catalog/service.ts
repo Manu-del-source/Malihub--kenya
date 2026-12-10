@@ -17,6 +17,73 @@ export type RecentInquiry = Prisma.ChatGetPayload<{ select: typeof RECENT_INQUIR
 
 export class ListingServiceError extends Error {}
 
+/**
+ * Resolves the effective inventory fields for a listing write.
+ *
+ * OWN_STOCK keeps the historic contract: the exact quantity is required and
+ * defaults to 1 when an older API client omits it (the pre-existing
+ * `quantity @default(1)` behaviour). SUPPLIER_STOCK records0 — "exact count
+ * unknown" — unless a real positive count was provided, and always carries an
+ * availability. A supplier listing's confirmation is stamped at creation (the
+ * seller is asserting availability right now); conversions through the
+ * dedicated dashboard action deliberately leave it unset until confirmed.
+ */
+function resolveInventoryFields(input: ListingInput) {
+  const inventorySource = input.inventorySource ?? "OWN_STOCK";
+  if (inventorySource === "SUPPLIER_STOCK") {
+    const quantity =
+      typeof input.quantity === "number" && Number.isInteger(input.quantity) && input.quantity > 0
+        ? input.quantity
+        : 0;
+    return {
+      inventorySource,
+      quantity,
+      stockAvailability: input.stockAvailability ?? null,
+      stockConfirmedAt: new Date(),
+    } as const;
+  }
+  return {
+    inventorySource,
+    quantity: Math.max(1, Math.trunc(input.quantity ?? 1)),
+    stockAvailability: null,
+    stockConfirmedAt: null,
+  } as const;
+}
+
+/** Private supplier fields live on their own table — never on `products`. */
+async function writeSupplierDetail(
+  db: Prisma.TransactionClient,
+  productId: string,
+  input: ListingInput
+) {
+  const supplierName = input.supplierName?.trim() || null;
+  const supplierContact = input.supplierContact?.trim() || null;
+  const supplierReferenceCode = input.supplierReferenceCode?.trim() || null;
+  const purchasePriceCents =
+    typeof input.supplierPurchasePriceCents === "number" && input.supplierPurchasePriceCents > 0
+      ? Math.trunc(input.supplierPurchasePriceCents)
+      : null;
+
+  const hasAny = supplierName || supplierContact || supplierReferenceCode || purchasePriceCents != null;
+  if (!hasAny) {
+    // Don't leave empty private rows behind when the seller clears the fields.
+    await db.listingSupplierDetail.deleteMany({ where: { productId } });
+    return;
+  }
+
+  await db.listingSupplierDetail.upsert({
+    where: { productId },
+    create: {
+      productId,
+      supplierName,
+      supplierContact,
+      supplierReferenceCode,
+      purchasePriceCents,
+    },
+    update: { supplierName, supplierContact, supplierReferenceCode, purchasePriceCents },
+  });
+}
+
 async function assertOwnership(productId: string, ownerId: string) {
   const product = await prisma.product.findUnique({
     where: { id: productId },
@@ -40,40 +107,50 @@ export async function createListing(
   if (!category) throw new ListingServiceError("Select a valid category.");
 
   const isPublishing = input.status === "ACTIVE";
+  const inventory = resolveInventoryFields(input);
 
-  return prisma.product.create({
-    data: {
-      ownerId,
-      sellerId,
-      categoryId: category.id,
-      title: input.title,
-      slug: slugify(input.title),
-      description: input.description,
-      priceCents: input.priceCents,
-      priceTiers: { create: input.priceTiers },
-      isNegotiable: input.isNegotiable,
-      condition: input.condition,
-      brand: input.brand || null,
-      size: input.size || null,
-      sizeSystem: input.sizeSystem || null,
-      availableSizes: input.availableSizes || null,
-      packSize: input.packSize || null,
-      quantity: input.quantity,
-      contactPreference: input.contactPreference,
-      county: input.county,
-      subCounty: input.town,
-      status: isPublishing ? "ACTIVE" : "DRAFT",
-      publishedAt: isPublishing ? new Date() : null,
-      images: {
-        create: input.images.map((img, index) => ({
-          url: img.url,
-          cloudinaryId: img.cloudinaryId,
-          sortOrder: index,
-          isPrimary: index === 0,
-        })),
+  return prisma.$transaction(async (tx) => {
+    const product = await tx.product.create({
+      data: {
+        ownerId,
+        sellerId,
+        categoryId: category.id,
+        title: input.title,
+        slug: slugify(input.title),
+        description: input.description,
+        priceCents: input.priceCents,
+        priceTiers: { create: input.priceTiers },
+        isNegotiable: input.isNegotiable,
+        condition: input.condition,
+        brand: input.brand || null,
+        size: input.size || null,
+        sizeSystem: input.sizeSystem || null,
+        availableSizes: input.availableSizes || null,
+        packSize: input.packSize || null,
+        quantity: inventory.quantity,
+        inventorySource: inventory.inventorySource,
+        stockAvailability: inventory.stockAvailability,
+        stockConfirmedAt: inventory.stockConfirmedAt,
+        contactPreference: input.contactPreference,
+        county: input.county,
+        subCounty: input.town,
+        status: isPublishing ? "ACTIVE" : "DRAFT",
+        publishedAt: isPublishing ? new Date() : null,
+        images: {
+          create: input.images.map((img, index) => ({
+            url: img.url,
+            cloudinaryId: img.cloudinaryId,
+            sortOrder: index,
+            isPrimary: index === 0,
+          })),
+        },
       },
-    },
-    include: { images: true, category: true },
+      include: { images: true, category: true },
+    });
+    if (inventory.inventorySource === "SUPPLIER_STOCK") {
+      await writeSupplierDetail(tx, product.id, input);
+    }
+    return product;
   });
 }
 
@@ -92,13 +169,35 @@ export async function updateListing(
 
   const existing = await prisma.product.findUniqueOrThrow({
     where: { id: productId },
-    select: { status: true, publishedAt: true },
+    select: {
+      status: true,
+      publishedAt: true,
+      inventorySource: true,
+      stockAvailability: true,
+      stockConfirmedAt: true,
+      quantity: true,
+    },
   });
   const isPublishing = input.status === "ACTIVE";
   // Only DRAFT/ACTIVE are settable from the edit form — publishing for the
   // first time stamps publishedAt; re-saving an already-published listing
   // (e.g. a price edit) doesn't reset it.
   const nextStatus = isPublishing ? "ACTIVE" : existing.status === "ACTIVE" ? "ACTIVE" : "DRAFT";
+
+  const inventory = resolveInventoryFields(input);
+  // A supplier listing keeps its last confirmation across routine edits (a
+  // price change does not re-verify stock), but choosing a NEW availability —
+  // including switching this listing onto supplier stock — is an explicit
+  // assertion of current availability and refreshes the 48h window. Converting
+  // back to own stock clears availability/confirmation entirely.
+  const availabilityChanged =
+    inventory.stockAvailability !== existing.stockAvailability;
+  const stockConfirmedAt =
+    inventory.inventorySource !== "SUPPLIER_STOCK"
+      ? null
+      : availabilityChanged
+        ? new Date()
+        : existing.stockConfirmedAt;
 
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     // Replace image and tier sets atomically with the listing update.
@@ -110,7 +209,7 @@ export async function updateListing(
       });
     }
 
-    return tx.product.update({
+    const product = await tx.product.update({
       where: { id: productId },
       data: {
         categoryId: category.id,
@@ -124,7 +223,10 @@ export async function updateListing(
         sizeSystem: input.sizeSystem || null,
         availableSizes: input.availableSizes || null,
         packSize: input.packSize || null,
-        quantity: input.quantity,
+        quantity: inventory.quantity,
+        inventorySource: inventory.inventorySource,
+        stockAvailability: inventory.stockAvailability,
+        stockConfirmedAt,
         contactPreference: input.contactPreference,
         county: input.county,
         subCounty: input.town,
@@ -141,6 +243,13 @@ export async function updateListing(
       },
       include: { images: true, category: true },
     });
+
+    if (inventory.inventorySource === "SUPPLIER_STOCK") {
+      await writeSupplierDetail(tx, productId, input);
+    } else {
+      await tx.listingSupplierDetail.deleteMany({ where: { productId } });
+    }
+    return product;
   });
 }
 
@@ -193,44 +302,73 @@ export async function markListingSold(productId: string, ownerId: string) {
 export async function duplicateListing(productId: string, ownerId: string) {
   const original = await prisma.product.findUnique({
     where: { id: productId },
-    include: { images: true, priceTiers: true },
+    include: {
+      images: true,
+      priceTiers: true,
+      // Private sourcing details follow the duplicate — it sources from the
+      // same supplier — but are never read by buyer-facing code.
+      supplierDetail: true,
+    },
   });
   if (!original || original.ownerId !== ownerId) {
     throw new ListingServiceError("Listing not found or you don't have access to it.");
   }
 
-  return prisma.product.create({
-    data: {
-      ownerId: original.ownerId,
-      sellerId: original.sellerId,
-      categoryId: original.categoryId,
-      title: original.title,
-      slug: slugify(original.title),
-      description: original.description,
-      priceCents: original.priceCents,
-      priceTiers: { create: original.priceTiers.map(({ minQuantity, unitPriceCents }) => ({ minQuantity, unitPriceCents })) },
-      isNegotiable: original.isNegotiable,
-      condition: original.condition,
-      brand: original.brand,
-      size: original.size,
-      sizeSystem: original.sizeSystem,
-      availableSizes: original.availableSizes,
-      packSize: original.packSize,
-      quantity: original.quantity,
-      contactPreference: original.contactPreference,
-      county: original.county,
-      subCounty: original.subCounty,
-      status: "DRAFT",
-      images: {
-        create: original.images.map((img: { url: string; cloudinaryId: string }, index: number) => ({
-          url: img.url,
-          cloudinaryId: img.cloudinaryId,
-          sortOrder: index,
-          isPrimary: index === 0,
-        })),
+  return prisma.$transaction(async (tx) => {
+    const duplicate = await tx.product.create({
+      data: {
+        ownerId: original.ownerId,
+        sellerId: original.sellerId,
+        categoryId: original.categoryId,
+        title: original.title,
+        slug: slugify(original.title),
+        description: original.description,
+        priceCents: original.priceCents,
+        priceTiers: { create: original.priceTiers.map(({ minQuantity, unitPriceCents }) => ({ minQuantity, unitPriceCents })) },
+        isNegotiable: original.isNegotiable,
+        condition: original.condition,
+        brand: original.brand,
+        size: original.size,
+        sizeSystem: original.sizeSystem,
+        availableSizes: original.availableSizes,
+        packSize: original.packSize,
+        quantity: original.quantity,
+        inventorySource: original.inventorySource,
+        stockAvailability: original.stockAvailability,
+        // A duplicate is a fresh DRAFT: the 48h confirmation window does not
+        // carry over — availability must be reconfirmed before it sells.
+        stockConfirmedAt: null,
+        contactPreference: original.contactPreference,
+        county: original.county,
+        subCounty: original.subCounty,
+        status: "DRAFT",
+        images: {
+          create: original.images.map((img: { url: string; cloudinaryId: string }, index: number) => ({
+            url: img.url,
+            cloudinaryId: img.cloudinaryId,
+            sortOrder: index,
+            isPrimary: index === 0,
+          })),
+        },
       },
-    },
-    include: { images: true, category: true },
+      include: { images: true, category: true },
+    });
+
+    if (original.supplierDetail) {
+      const { supplierName, supplierContact, supplierReferenceCode, purchasePriceCents, currency } =
+        original.supplierDetail;
+      await tx.listingSupplierDetail.create({
+        data: {
+          productId: duplicate.id,
+          supplierName,
+          supplierContact,
+          supplierReferenceCode,
+          purchasePriceCents,
+          currency,
+        },
+      });
+    }
+    return duplicate;
   });
 }
 

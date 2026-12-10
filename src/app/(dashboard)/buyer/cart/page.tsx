@@ -34,6 +34,12 @@ export default async function BuyerCartPage() {
     lineTotalCents: line.lineTotalCents,
     isAvailable: line.isAvailable,
     stockAvailable: line.stockAvailable,
+    inventorySource: line.inventorySource,
+    quantityUnknown: line.quantityUnknown,
+    stockAvailability: line.stockAvailability,
+    availabilityLabel: line.availabilityLabel,
+    requiresStockConfirmation: line.requiresStockConfirmation,
+    confirmationRequested: line.confirmationRequested,
   }));
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Script from "next/script";
 import Image from "next/image";
 import Link from "next/link";
@@ -55,6 +56,66 @@ import { formatKes } from "@/utils";
 
 type Stage = "review" | "creating" | "paying";
 
+/**
+ * "Ask the seller to confirm availability" for an unknown-count supplier
+ * line. Server-authoritative: the POST only records a request and notifies
+ * the seller — it never unlocks payment by itself.
+ */
+function ConfirmationRequestButton({
+  productId,
+  requested,
+  onRequested,
+}: {
+  productId: string;
+  requested: boolean;
+  onRequested: (productId: string) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (requested) {
+    return (
+      <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+        Confirmation requested — you&apos;ll be notified when the seller verifies it.
+      </p>
+    );
+  }
+
+  return (
+    <span className="block">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={async () => {
+          setPending(true);
+          setError(null);
+          try {
+            const response = await fetch(`/api/products/${productId}/stock-confirmation`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: "{}",
+            });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload?.success) {
+              setError(payload?.error ?? "Could not send the request. Please try again.");
+              return;
+            }
+            onRequested(productId);
+          } catch {
+            setError("Could not send the request. Please try again.");
+          } finally {
+            setPending(false);
+          }
+        }}
+        className="text-xs font-semibold text-primary underline underline-offset-2 disabled:opacity-50"
+      >
+        {pending ? "Requesting…" : "Request availability confirmation"}
+      </button>
+      {error && <span className="ml-2 text-xs text-destructive">{error}</span>}
+    </span>
+  );
+}
+
 export type CheckoutViewProps = {
   summary: CheckoutSummary;
   addresses: Array<{ id: string; label: string; recipientName: string; phone: string; county: string; subCounty: string | null; town: string; area: string | null; building: string | null; landmark: string | null; isDefault: boolean }>;
@@ -67,6 +128,10 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
   const [selectedAddressId, setSelectedAddressId] = useState(initialAddressId ?? addresses[0]?.id ?? "");
   const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
   const [orders, setOrders] = useState<CheckoutOrder[]>([]);
+  const router = useRouter();
+  /** Optimistic local set — the server's `confirmationRequested` flag is the
+   *  source of truth on the next refresh. */
+  const [requestedProductIds, setRequestedProductIds] = useState<string[]>([]);
 
   const [error, setError] = useState<string | null>(null);
   const [phases, setPhases] = useState<Record<string, PaystackPhase>>({});
@@ -86,6 +151,7 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
   const deliveryQuote = deliveryQuotes[selectedAddressId];
   const checkoutTotalCents = summary.subtotalCents + (deliveryQuote?.feeCents ?? 0);
   const blockedByStock = summary.unavailableCount > 0;
+  const confirmationRequiredCount = summary.confirmationRequiredCount ?? 0;
   const nextOrderId = orders.find((order) => phases[order.id] !== "succeeded")?.id;
 
   async function handlePay() {
@@ -262,11 +328,33 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{line.title}</p>
                           <p className="text-xs text-muted-foreground">
-                            Qty {line.quantity} · {formatKes(line.unitPriceCents)} each
+                            {line.quantityUnknown || line.inventorySource === "SUPPLIER_STOCK"
+                              ? `${line.availabilityLabel ?? "Supplier stock"} · Qty ${line.quantity}`
+                              : `Qty ${line.quantity}`}{" "}
+                            · {formatKes(line.unitPriceCents)} each
                             {!line.isAvailable && (
                               <span className="ml-1 text-destructive">· no longer available</span>
                             )}
                           </p>
+                          {line.isAvailable &&
+                            line.requiresStockConfirmation &&
+                            line.productId && (
+                              <span className="mt-1 block">
+                                <ConfirmationRequestButton
+                                  productId={line.productId}
+                                  requested={
+                                    line.confirmationRequested ||
+                                    requestedProductIds.includes(line.productId)
+                                  }
+                                  onRequested={(id) => {
+                                    setRequestedProductIds((previous) =>
+                                      previous.includes(id) ? previous : [...previous, id]
+                                    );
+                                    router.refresh();
+                                  }}
+                                />
+                              </span>
+                            )}
                         </div>
                         <p className="shrink-0 font-mono text-sm tabular-nums">
                           {line.isAvailable ? formatKes(line.lineTotalCents) : "—"}
@@ -294,6 +382,19 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
                 </dd>
               </div>
             </dl>
+
+            {confirmationRequiredCount > 0 && !blockedByStock && (
+              <div className="mx-5 mb-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm sm:mx-6">
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden />
+                <p className="text-amber-600 dark:text-amber-400">
+                  {confirmationRequiredCount === 1
+                    ? "One item needs the seller to confirm availability before you can pay."
+                    : `${confirmationRequiredCount} items need the seller to confirm availability before you can pay.`}{" "}
+                  Use the request button on the item above — payment stays locked until the
+                  seller confirms.
+                </p>
+              </div>
+            )}
 
             {blockedByStock && (
               <div className="mx-5 mb-5 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm sm:mx-6">
@@ -363,7 +464,13 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
                 type="button"
                 className="mt-5 w-full"
                 onClick={() => void handlePay()} data-analytics-event="checkout_started"
-                disabled={blockedByStock || summary.totalCents <= 0 || !selectedAddressId || !deliveryQuote}
+                disabled={
+                  blockedByStock ||
+                  confirmationRequiredCount > 0 ||
+                  summary.totalCents <= 0 ||
+                  !selectedAddressId ||
+                  !deliveryQuote
+                }
               >
                 {`Continue to payment · ${formatKes(checkoutTotalCents)}`}
               </Button>

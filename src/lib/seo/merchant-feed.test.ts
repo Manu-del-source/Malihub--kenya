@@ -10,6 +10,8 @@ const product = {
   description: "Real description & specifications",
   priceCents: 1250099,
   quantity: 2,
+  inventorySource: "OWN_STOCK" as const,
+  stockAvailability: null,
   condition: "NEW" as const,
   brand: "Ecomax",
   status: "ACTIVE" as const,

@@ -5,7 +5,9 @@ import { storefrontSlug } from "./storefront-slug";
 import type { ProductWithRelations } from "@/types";
 
 /** Fields intentionally visible to marketplace visitors. Never include the
- * owner, supplier linkage, supplier costs, or image storage identifiers. */
+ * owner, supplier linkage, supplier costs, private supplier details
+ * (listing_supplier_details), stock confirmation timestamps, or image
+ * storage identifiers. */
 export const PUBLIC_PRODUCT_SELECT = {
   id: true,
   isFeatured: true,
@@ -23,6 +25,11 @@ export const PUBLIC_PRODUCT_SELECT = {
   availableSizes: true,
   packSize: true,
   quantity: true,
+  // Buyer-facing inventory state only. `stockConfirmedAt`, the private
+  // supplier detail row and supplier costs are deliberately absent: an
+  // availability label is what shoppers may see, never sourcing internals.
+  inventorySource: true,
+  stockAvailability: true,
   contactPreference: true,
   county: true,
   subCounty: true,
@@ -78,6 +85,8 @@ export function toPublicProduct(product: PublicProductRow): PublicProduct {
     availableSizes: product.availableSizes,
     packSize: product.packSize,
     quantity: product.quantity,
+    inventorySource: product.inventorySource,
+    stockAvailability: product.stockAvailability,
     contactPreference: product.contactPreference,
     county: product.county,
     subCounty: product.subCounty,

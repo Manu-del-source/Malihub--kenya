@@ -87,6 +87,7 @@ describe("buildCheckoutSummary", () => {
       sellerCount: 0,
       itemCount: 0,
       unavailableCount: 0,
+      confirmationRequiredCount: 0,
       subtotalCents: 0,
       totalCents: 0,
     });

@@ -1,6 +1,11 @@
 import "server-only";
 import { isDemoListing } from "@/lib/catalog/demo-listings";
 import { classifySupplierAvailability } from "@/lib/dropshipping/availability";
+import {
+  isPurchasableAvailability,
+  isQuantityUnknown,
+  requiresStockConfirmation,
+} from "@/lib/inventory/supplier-stock";
 import { estimateCountyDelivery } from "./delivery-pricing";
 
 import { customAlphabet } from "nanoid";
@@ -44,7 +49,10 @@ export type OrderErrorCode =
   | "empty_cart"
   | "unavailable"
   | "not_found"
-  | "no_seller_profile";
+  | "no_seller_profile"
+  /** Unknown-count supplier stock whose 48h confirmation is missing/expired:
+   *  the buyer must request availability confirmation before payment. */
+  | "confirmation_required";
 
 /** A user-fixable checkout/order problem, with copy safe to show in the UI. */
 export class OrderError extends Error {
@@ -281,6 +289,9 @@ export async function checkoutCart(
       slug: true,
       quantity: true,
       title: true,
+      inventorySource: true,
+      stockAvailability: true,
+      stockConfirmedAt: true,
       supplierProductId: true,
       supplierProduct: { select: { title: true, sku: true } },
     },
@@ -296,6 +307,36 @@ export async function checkoutCart(
     }
     if (product.status !== "ACTIVE" || isDemoListing(product.slug)) {
       throw new OrderError(`"${product.title}" is no longer available.`, "unavailable");
+    }
+    if (product.inventorySource === "SUPPLIER_STOCK") {
+      // Availability, not a fabricated count, decides purchasability.
+      if (!isPurchasableAvailability(product.stockAvailability)) {
+        throw new OrderError(`"${product.title}" is out of stock.`, "unavailable");
+      }
+      if (
+        isQuantityUnknown(product) &&
+        requiresStockConfirmation({
+          inventorySource: product.inventorySource,
+          quantity: product.quantity,
+          stockAvailability: product.stockAvailability,
+          stockConfirmedAt: product.stockConfirmedAt,
+        })
+      ) {
+        throw new OrderError(
+          `"${product.title}" needs availability confirmed by the seller before payment. Request confirmation and try again.`,
+          "confirmation_required"
+        );
+      }
+      // Known supplier count: capped exactly like own stock. Unknown count:
+      // no numeric cap (there is no number to cap against) — the confirmation
+      // gate above is the protection.
+      if (!isQuantityUnknown(product) && row.quantity > product.quantity) {
+        throw new OrderError(
+          `Only ${product.quantity} left in stock for "${product.title}".`,
+          "unavailable"
+        );
+      }
+      continue;
     }
     if (row.quantity > product.quantity) {
       throw new OrderError(
@@ -370,29 +411,70 @@ export async function checkoutCart(
         }> = [];
 
         for (const item of items) {
-          const guarded = await tx.product.updateMany({
-            where: { id: item.productId, status: "ACTIVE", quantity: { gte: item.quantity } },
-            data: { quantity: { decrement: item.quantity } },
-          });
-          if (guarded.count !== 1) {
-            const current = await tx.product.findUnique({
-              where: { id: item.productId },
-              select: { title: true },
+          const preMeta = byId.get(item.productId)!;
+          const preUnknownSupplier =
+            preMeta.inventorySource === "SUPPLIER_STOCK" && preMeta.quantity <= 0;
+
+          if (preUnknownSupplier) {
+            // Unknown-count supplier stock holds no number to decrement, but
+            // the row still needs a claim: this conditional UPDATE locks it
+            // and asserts it is still ACTIVE + still unknown-count, so a
+            // concurrent deactivation, conversion or restock-with-a-real-count
+            // aborts this checkout instead of slipping through unguarded.
+            const claimed = await tx.product.updateMany({
+              where: {
+                id: item.productId,
+                status: "ACTIVE",
+                inventorySource: "SUPPLIER_STOCK",
+                quantity: { lte: 0 },
+              },
+              data: { updatedAt: new Date() },
             });
-            throw new OrderError(
-              current
-                ? `"${current.title}" sold out or was deactivated before checkout could finish.`
-                : "A listing in your cart is no longer available.",
-              "unavailable"
-            );
+            if (claimed.count !== 1) {
+              const current = await tx.product.findUnique({
+                where: { id: item.productId },
+                select: { title: true },
+              });
+              throw new OrderError(
+                current
+                  ? `"${current.title}" changed before checkout could finish. Please review your cart and try again.`
+                  : "A listing in your cart is no longer available.",
+                "unavailable"
+              );
+            }
+          } else {
+            // Own stock and KNOWN-count supplier stock share the same guarded
+            // decrement: the row count IS the assertion, and a zero count
+            // means the listing changed under us and rolls everything back.
+            const guarded = await tx.product.updateMany({
+              where: { id: item.productId, status: "ACTIVE", quantity: { gte: item.quantity } },
+              data: { quantity: { decrement: item.quantity } },
+            });
+            if (guarded.count !== 1) {
+              const current = await tx.product.findUnique({
+                where: { id: item.productId },
+                select: { title: true },
+              });
+              throw new OrderError(
+                current
+                  ? `"${current.title}" sold out or was deactivated before checkout could finish.`
+                  : "A listing in your cart is no longer available.",
+                "unavailable"
+              );
+            }
           }
 
           const fresh = await tx.product.findUnique({
             where: { id: item.productId },
             select: {
               slug: true,
+              status: true,
+              quantity: true,
               priceCents: true,
               priceTiers: { orderBy: { minQuantity: "asc" }, select: { minQuantity: true, unitPriceCents: true } },
+              inventorySource: true,
+              stockAvailability: true,
+              stockConfirmedAt: true,
               supplierProductId: true,
               supplierProduct: { select: { title: true, sku: true, approvalStatus: true, isActive: true, stockStatus: true, availableQuantity: true, stockVerifiedAt: true, lastSyncedAt: true, supplier: { select: { status: true } } } },
             },
@@ -400,7 +482,42 @@ export async function checkoutCart(
           if (!fresh) throw new OrderError("A listing in your cart no longer exists.", "unavailable");
 
           if (isDemoListing(fresh.slug)) throw new OrderError("Demo products cannot be purchased.", "unavailable");
-          if (fresh.supplierProductId) {
+          if (fresh.inventorySource === "SUPPLIER_STOCK") {
+            // Re-asserted under the row lock the claim/guard above took.
+            if (!isPurchasableAvailability(fresh.stockAvailability)) {
+              throw new OrderError(`"${preMeta.title}" is out of stock.`, "unavailable");
+            }
+            if (preUnknownSupplier) {
+              // Exact supplier count unknown: NO quantity was decremented and
+              // none ever will be — availability, not a purchase, moves this
+              // listing. Fresh confirmation is re-checked here (not just
+              // pre-transaction) so an expired snapshot cannot slip through.
+              if (
+                requiresStockConfirmation({
+                  inventorySource: fresh.inventorySource,
+                  quantity: fresh.quantity,
+                  stockAvailability: fresh.stockAvailability,
+                  stockConfirmedAt: fresh.stockConfirmedAt,
+                })
+              ) {
+                throw new OrderError(
+                  `"${preMeta.title}" needs availability confirmed by the seller before payment.`,
+                  "confirmation_required"
+                );
+              }
+            } else if (fresh.quantity <= 0) {
+              // Known supplier count exhausted by THIS order (we decremented
+              // it above): availability follows the real, confirmed stock to
+              // OUT_OF_STOCK. The unknown-count path never reaches this
+              // branch, so unknown supplier stock can't be sold out by a
+              // single purchase.
+              await tx.product.update({
+                where: { id: item.productId },
+                data: { stockAvailability: "OUT_OF_STOCK" },
+                select: { id: true },
+              });
+            }
+          } else if (fresh.supplierProductId) {
             const supplier = fresh.supplierProduct;
             if (!supplier) throw new OrderError("Supplier availability could not be confirmed.", "unavailable");
             const availability = classifySupplierAvailability({
@@ -607,7 +724,15 @@ export async function getSellerSalesSnapshot(db: OrderStore, userId: string): Pr
         _sum: { quantity: true },
       }),
       db.product.count({ where: { sellerId: seller.id, status: "ACTIVE" } }),
-      db.product.count({ where: { sellerId: seller.id, status: "ACTIVE", quantity: { lte: 3 } } }),
+      db.product.count({
+        where: {
+          sellerId: seller.id,
+          status: "ACTIVE",
+          // gte: 1 excludes supplier listings whose exact count is unknown
+          // (stored as 0) — "unknown" is not the same as "running low".
+          quantity: { gte: 1, lte: 3 },
+        },
+      }),
     ]);
 
   return {

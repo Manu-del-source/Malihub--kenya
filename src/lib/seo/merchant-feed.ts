@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { NON_DEMO_LISTING, isDemoListing } from "@/lib/catalog/demo-listings";
+import { merchantAvailability } from "@/lib/inventory/supplier-stock";
 import { productDetailPath } from "@/utils";
 
 export const merchantProductWhere = {
@@ -18,7 +19,8 @@ export const merchantProductWhere = {
 
 export const merchantProductSelect = {
   id: true, slug: true, title: true, description: true, priceCents: true,
-  quantity: true, condition: true, brand: true, status: true,
+  quantity: true, inventorySource: true, stockAvailability: true,
+  condition: true, brand: true, status: true,
   category: { select: { name: true, slug: true } },
   images: { select: { url: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { id: "asc" }] },
 } satisfies Prisma.ProductSelect;
@@ -67,7 +69,16 @@ export function renderMerchantFeed(products: MerchantProduct[], baseUrl: string)
       tag("link", link),
       tag("image_link", images[0]),
       ...images.slice(1, 11).map((url) => tag("additional_image_link", url)),
-      tag("availability", product.quantity > 0 ? "in_stock" : "out_of_stock"),
+      // Supplier listings map from their confirmed availability — an unknown
+      // supplier count (quantity 0) must never be advertised as out of stock.
+      tag(
+        "availability",
+        merchantAvailability({
+          inventorySource: product.inventorySource,
+          quantity: product.quantity,
+          stockAvailability: product.stockAvailability,
+        })
+      ),
       tag("price", `${(product.priceCents / 100).toFixed(2)} KES`),
       tag("condition", product.condition === "NEW" ? "new" : "used"),
       tag("product_type", product.category.name),

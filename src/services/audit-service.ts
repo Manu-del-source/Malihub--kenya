@@ -17,6 +17,13 @@ export type AuditAction =
   | "listing.deleted"
   | "listing.archived"
   | "listing.marked_sold"
+  // ─── Supplier-based inventory (listing-level) ─────────────────────────────
+  // Sourcing/availability facts only: ids, availability states and counts.
+  // Supplier costs and contacts stay out of audit metadata (see below).
+  | "listing.supplier_stock_converted"
+  | "listing.availability_updated"
+  | "listing.stock_confirmed"
+  | "listing.supplier_price_updated"
   | "moderation.listing_suspended"
   | "moderation.listing_approved"
   | "moderation.listing_rejected"

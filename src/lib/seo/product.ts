@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { isDemoListing } from "@/lib/catalog/demo-listings";
+import { structuredAvailability } from "@/lib/inventory/supplier-stock";
 import { formatKes, productDetailPath } from "@/utils";
 
 type ProductSeoData = {
@@ -9,6 +10,10 @@ type ProductSeoData = {
   status: string;
   priceCents: number;
   quantity: number;
+  /** Optional: present on catalog rows since supplier-based inventory. Older
+   *  callers (fixtures) may omit it — own-stock semantics then apply. */
+  inventorySource?: string;
+  stockAvailability?: string | null;
   condition: string;
   brand?: string | null;
   county: string;
@@ -66,7 +71,13 @@ export function productStructuredData(product: ProductSeoData, publicListing: bo
           url,
           priceCurrency: "KES",
           price: (product.priceCents / 100).toFixed(2),
-          availability: product.quantity > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+          availability: structuredAvailability({
+            inventorySource: product.inventorySource ?? "OWN_STOCK",
+            quantity: product.quantity,
+            stockAvailability: (product.stockAvailability ?? null) as
+              | import("@prisma/client").ListingAvailability
+              | null,
+          }),
           itemCondition: product.condition === "NEW" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
         },
       },

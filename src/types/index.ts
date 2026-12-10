@@ -23,6 +23,8 @@ import type {
   ReportReason,
   NotificationType,
   AuditLog,
+  InventorySource,
+  ListingAvailability,
 } from "@prisma/client";
 
 export type {
@@ -50,6 +52,8 @@ export type {
   ReportReason,
   NotificationType,
   AuditLog,
+  InventorySource,
+  ListingAvailability,
 };
 
 /** Public catalog shape. This is intentionally not a full Prisma Product. */
@@ -57,7 +61,8 @@ export type ProductWithRelations = Pick<
   Product,
   | "id" | "slug" | "title" | "description" | "priceCents" | "isNegotiable"
   | "condition" | "brand" | "size" | "sizeSystem" | "availableSizes" | "packSize"
-  | "quantity" | "contactPreference" | "county"
+  | "quantity" | "inventorySource" | "stockAvailability"
+  | "contactPreference" | "county"
   | "subCounty" | "status" | "favoriteCount"
 > & {
   images: Array<Pick<ProductImage, "url">>;

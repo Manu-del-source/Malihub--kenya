@@ -39,6 +39,15 @@ export type CartItemDto = {
   lineTotalCents: number;
   isAvailable: boolean;
   stockAvailable: number;
+  /** SUPPLIER_STOCK lines show availability instead of a remaining count. */
+  inventorySource: "OWN_STOCK" | "SUPPLIER_STOCK";
+  quantityUnknown: boolean;
+  stockAvailability: string | null;
+  availabilityLabel: string | null;
+  /** Unknown-count supplier stock whose seller confirmation is missing/expired:
+   *  the buyer must request it before payment (not before adding to cart). */
+  requiresStockConfirmation: boolean;
+  confirmationRequested: boolean;
 };
 
 async function callCart(
@@ -53,6 +62,21 @@ async function callCart(
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) {
     return { ok: false, error: payload?.error ?? "Something went wrong. Please try again." };
+  }
+  return { ok: true };
+}
+
+async function requestStockConfirmation(
+  productId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const response = await fetch(`/api/products/${productId}/stock-confirmation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.success) {
+    return { ok: false, error: payload?.error ?? "Could not send the request. Please try again." };
   }
   return { ok: true };
 }
@@ -87,6 +111,14 @@ export function CartView({
 
   function removeItem(item: CartItemDto) {
     mutate(() => callCart("DELETE", { productId: item.productId }));
+  }
+
+  function askConfirmation(item: CartItemDto) {
+    mutate(async () => {
+      const result = await requestStockConfirmation(item.productId);
+      if (result.ok) toast.success("Confirmation requested — the seller will verify availability.");
+      return result;
+    });
   }
 
   if (items.length === 0) {
@@ -165,7 +197,9 @@ export function CartView({
 
                 {!item.isAvailable ? (
                   <p className="mt-2 text-xs font-medium text-destructive">
-                    No longer available
+                    {item.inventorySource === "SUPPLIER_STOCK" && item.availabilityLabel
+                      ? item.availabilityLabel
+                      : "No longer available"}
                   </p>
                 ) : (
                   <div className="mt-3 flex items-center justify-between gap-3">
@@ -185,7 +219,10 @@ export function CartView({
                       <button
                         type="button"
                         onClick={() => changeQuantity(item, item.quantity + 1)}
-                        disabled={isPending || item.quantity >= item.stockAvailable}
+                        disabled={
+                          isPending ||
+                          (!item.quantityUnknown && item.quantity >= item.stockAvailable)
+                        }
                         aria-label="Increase quantity"
                         className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                       >
@@ -197,10 +234,40 @@ export function CartView({
                     </p>
                   </div>
                 )}
-                {item.isAvailable && item.quantity >= item.stockAvailable && (
+                {item.isAvailable &&
+                  !item.quantityUnknown &&
+                  item.quantity >= item.stockAvailable && (
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      All {item.stockAvailable} available units are in your cart.
+                    </p>
+                  )}
+                {item.isAvailable && item.inventorySource === "SUPPLIER_STOCK" && (
                   <p className="mt-1.5 text-xs text-muted-foreground">
-                    All {item.stockAvailable} available units are in your cart.
+                    {item.quantityUnknown
+                      ? (item.availabilityLabel ?? "Supplier stock")
+                      : `${item.availabilityLabel ?? "Supplier stock"} · ${item.stockAvailable} known`}
                   </p>
+                )}
+                {item.isAvailable && item.requiresStockConfirmation && (
+                  <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2">
+                    <p className="text-xs leading-5 text-amber-600 dark:text-amber-400">
+                      The seller must confirm availability before you can pay for this item.
+                    </p>
+                    {item.confirmationRequested ? (
+                      <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                        Confirmation requested — you&apos;ll be notified when it&apos;s verified.
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => askConfirmation(item)}
+                        disabled={isPending}
+                        className="mt-1 text-xs font-semibold text-primary underline underline-offset-2 disabled:opacity-50"
+                      >
+                        Request availability confirmation
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

@@ -1,11 +1,13 @@
 "use client";
 
+import type { ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { ArrowRight, Save } from "lucide-react";
 import { listingSchema, type ListingInput } from "@/lib/validations/listing";
+import { AVAILABILITY_LABELS, STOCK_CONFIRMATION_MAX_AGE_HOURS } from "@/lib/inventory/supplier-stock";
 import { createListingAction, updateListingAction } from "@/app/(dashboard)/seller/listings/actions";
 import { FormField } from "@/components/auth/form-field";
 import { Input } from "@/components/ui/input";
@@ -20,10 +22,13 @@ const selectClass =
 export function ListingForm({
   productId,
   defaultValues,
+  lastStockConfirmedAt,
   categories,
 }: {
   productId?: string;
   defaultValues?: Partial<ListingInput>;
+  /** Read-only: when the seller last confirmed supplier availability. */
+  lastStockConfirmedAt?: Date | string | null;
   categories: Array<{ name: string; slug: string }>;
 }) {
   const router = useRouter();
@@ -40,6 +45,7 @@ export function ListingForm({
     defaultValues: {
       isNegotiable: false,
       quantity: 1,
+      inventorySource: "OWN_STOCK",
       priceTiers: [],
       contactPreference: "ANY",
       images: [],
@@ -51,6 +57,8 @@ export function ListingForm({
   const images = watch("images");
   const isNegotiable = watch("isNegotiable");
   const watchedPriceTiers = watch("priceTiers");
+  const inventorySource = watch("inventorySource");
+  const isSupplierStock = inventorySource === "SUPPLIER_STOCK";
   const { fields: priceTierFields, append: appendPriceTier, remove: removePriceTier } = useFieldArray({ control, name: "priceTiers" });
 
   async function submit(status: ListingInput["status"], input: ListingInput) {
@@ -150,13 +158,166 @@ export function ListingForm({
       <FormField id="availableSizes" label="Available sizes (optional)" error={errors.availableSizes?.message}>
         <Input id="availableSizes" placeholder="e.g. UK 7, UK 8, UK 9 or S, M, L" {...register("availableSizes")} />
       </FormField>
+
+      <section className="rounded-2xl border border-border p-4 sm:p-5" aria-labelledby="inventory-source-heading">
+        <div>
+          <h3 id="inventory-source-heading" className="text-sm font-semibold">Inventory source</h3>
+          <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground">
+            Own stock uses your exact available quantity. Supplier stock is held by an external
+            supplier — buyers see the availability you confirm, never a made-up count.
+          </p>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label
+            className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-sm transition ${
+              !isSupplierStock ? "border-primary/60 bg-primary/5 font-medium" : "border-border hover:bg-foreground/[0.03]"
+            }`}
+          >
+            <input
+              type="radio"
+              value="OWN_STOCK"
+              className="h-4 w-4 border-border accent-primary-500"
+              {...register("inventorySource")}
+            />
+            Own stock
+          </label>
+          <label
+            className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-sm transition ${
+              isSupplierStock ? "border-primary/60 bg-primary/5 font-medium" : "border-border hover:bg-foreground/[0.03]"
+            }`}
+          >
+            <input
+              type="radio"
+              value="SUPPLIER_STOCK"
+              className="h-4 w-4 border-border accent-primary-500"
+              {...register("inventorySource", {
+                onChange: (event: ChangeEvent<HTMLInputElement>) => {
+                  // Supplier stock usually starts with an UNKNOWN count — don't
+                  // carry own stock's prefilled number into it, or a seller who
+                  // means "unknown" would silently publish a fake count of 1.
+                  if (event.target.value === "SUPPLIER_STOCK" && (watch("quantity") ?? 0) > 0) {
+                    setValue("quantity", undefined);
+                  }
+                },
+              })}
+            />
+            Supplier stock
+          </label>
+        </div>
+
+        {isSupplierStock && (
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField id="stockAvailability" label="Availability" error={errors.stockAvailability?.message}>
+              <select
+                id="stockAvailability"
+                className={selectClass}
+                defaultValue=""
+                {...register("stockAvailability")}
+              >
+                <option value="" disabled>
+                  Select availability
+                </option>
+                {Object.entries(AVAILABILITY_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField
+              id="quantity"
+              label="Exact quantity (optional)"
+              error={typeof errors.quantity?.message === "string" ? errors.quantity.message : undefined}
+            >
+              <Input
+                id="quantity"
+                type="number"
+                min={1}
+                max={9999}
+                placeholder="Leave blank if the exact count is unknown"
+                {...register("quantity")}
+              />
+            </FormField>
+          </div>
+        )}
+
+        {isSupplierStock && (
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            When the exact quantity is unknown, buyers must request your availability confirmation
+            before payment. A confirmation stays valid for {STOCK_CONFIRMATION_MAX_AGE_HOURS} hours —
+            you can reconfirm any time from your supplier stock dashboard without editing this listing.
+          </p>
+        )}
+        {isSupplierStock && lastStockConfirmedAt && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Last stock confirmation:{" "}
+            {new Date(lastStockConfirmedAt).toLocaleString("en-KE", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </p>
+        )}
+      </section>
+
+      {isSupplierStock && (
+        <section className="rounded-2xl border border-dashed border-border p-4 sm:p-5" aria-labelledby="supplier-details-heading">
+          <div>
+            <h3 id="supplier-details-heading" className="text-sm font-semibold">Supplier details (private)</h3>
+            <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground">
+              Optional. Visible only to you and MaliHub administrators — never to buyers.
+            </p>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField id="supplierName" label="Supplier name" error={errors.supplierName?.message}>
+              <Input id="supplierName" placeholder="e.g. Kariobangi Wholesale" {...register("supplierName")} />
+            </FormField>
+            <FormField id="supplierContact" label="Supplier contact" error={errors.supplierContact?.message}>
+              <Input id="supplierContact" placeholder="Phone or email" {...register("supplierContact")} />
+            </FormField>
+            <FormField
+              id="supplierReferenceCode"
+              label="Supplier product reference"
+              error={errors.supplierReferenceCode?.message}
+            >
+              <Input id="supplierReferenceCode" placeholder="e.g. SUP-KBL-0042" {...register("supplierReferenceCode")} />
+            </FormField>
+            <FormField
+              id="supplierPurchasePriceCents"
+              label="Supplier purchase price (KSh)"
+              error={errors.supplierPurchasePriceCents?.message}
+            >
+              <Controller
+                name="supplierPurchasePriceCents"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    id="supplierPurchasePriceCents"
+                    type="number"
+                    min={0}
+                    placeholder="e.g. 4200"
+                    invalid={!!errors.supplierPurchasePriceCents}
+                    value={field.value ? Math.round(Number(field.value) / 100) : ""}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      field.onChange(raw === "" ? undefined : Math.round(Number(raw) * 100));
+                    }}
+                  />
+                )}
+              />
+            </FormField>
+          </div>
+        </section>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField id="brand" label="Brand (optional)" error={errors.brand?.message}>
           <Input id="brand" placeholder="e.g. Samsung, Nike, Sony" {...register("brand")} />
         </FormField>
-        <FormField id="quantity" label="Available stock (sets / units)" error={errors.quantity?.message}>
-          <Input id="quantity" type="number" min={1} {...register("quantity")} />
-        </FormField>
+        {!isSupplierStock && (
+          <FormField id="quantity" label="Available stock (sets / units)" error={errors.quantity?.message}>
+            <Input id="quantity" type="number" min={1} {...register("quantity")} />
+          </FormField>
+        )}
       </div>
 
       <FormField id="packSize" label="Pack size / unit (optional)" error={errors.packSize?.message}>

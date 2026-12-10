@@ -38,6 +38,11 @@ export type ProductRow = {
   ownerId: string;
   categoryId: string;
   supplierProductId?: string | null;
+  /** Defaults to OWN_STOCK — mirrors the schema default so pre-existing
+   *  fixtures behave exactly like pre-existing rows. */
+  inventorySource?: string;
+  stockAvailability?: string | null;
+  stockConfirmedAt?: Date | null;
   title: string;
   slug: string;
   description: string;
@@ -291,6 +296,29 @@ export type Tables = {
   notifications: Map<string, NotificationRow>;
   suppliers: Map<string, SupplierRow>;
   supplierProducts: Map<string, SupplierProductRow>;
+  listingSupplierDetails: Map<string, ListingSupplierDetailRow>;
+  stockConfirmationRequests: Map<string, StockConfirmationRequestRow>;
+};
+
+export type ListingSupplierDetailRow = {
+  id: string;
+  productId: string;
+  supplierName: string | null;
+  supplierContact: string | null;
+  supplierReferenceCode: string | null;
+  purchasePriceCents: number | null;
+  currency: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type StockConfirmationRequestRow = {
+  id: string;
+  productId: string;
+  buyerId: string;
+  status: string;
+  requestedAt: Date;
+  resolvedAt: Date | null;
 };
 
 export type FakeMarketplaceStore = {
@@ -358,6 +386,19 @@ export type FakeMarketplaceStore = {
     findMany(args?: Args): Promise<unknown[]>;
     count(args?: Args): Promise<number>;
     create(args: Args): Promise<unknown>;
+  };
+  listingSupplierDetail: {
+    findUnique(args: Args): Promise<unknown>;
+    upsert(args: Args): Promise<unknown>;
+    create(args: Args): Promise<unknown>;
+    updateMany(args: Args): Promise<{ count: number }>;
+    deleteMany(args: Args): Promise<{ count: number }>;
+  };
+  stockConfirmationRequest: {
+    findMany(args?: Args): Promise<unknown[]>;
+    findFirst(args?: Args): Promise<unknown>;
+    create(args: Args): Promise<unknown>;
+    updateMany(args: Args): Promise<{ count: number }>;
   };
   order: {
     create(args: Args): Promise<unknown>;
@@ -460,6 +501,11 @@ function matchesProductWhere(row: ProductRow, where: Args | undefined): boolean 
     if (!row.supplierProductId || !list.includes(row.supplierProductId)) return false;
   }
   if (typeof where.ownerId === "string" && row.ownerId !== where.ownerId) return false;
+  if (typeof where.inventorySource === "string" && (row.inventorySource ?? "OWN_STOCK") !== where.inventorySource)
+    return false;
+  if (typeof where.stockAvailability === "string" && row.stockAvailability !== where.stockAvailability)
+    return false;
+  if (where.stockAvailability === null && row.stockAvailability !== null) return false;
   if (typeof where.status === "string" && row.status !== where.status) return false;
   if (where.status && typeof where.status === "object") {
     const statusWhere = where.status as { not?: string; in?: string[] };
@@ -545,6 +591,8 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
     notifications: new Map(),
     suppliers: new Map(),
     supplierProducts: new Map(),
+    listingSupplierDetails: new Map(),
+    stockConfirmationRequests: new Map(),
   };
 
   // Rows are mutated in place, so the snapshot must clone every ROW, not just
@@ -603,7 +651,7 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
     };
   }
 
-  function attachProduct(product: ProductRow, takeImages?: number) {
+  function attachProduct(product: ProductRow, takeImages?: number, includeSupplierDetail?: boolean) {
     const images = [...tables.productImages.values()]
       .filter((img) => img.productId === product.id)
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -612,6 +660,14 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
     const category = tables.categories.get(product.categoryId);
     return {
       ...withSupplierProduct(product),
+      ...(includeSupplierDetail
+        ? {
+            supplierDetail:
+              [...tables.listingSupplierDetails.values()].find(
+                (detail) => detail.productId === product.id
+              ) ?? null,
+          }
+        : {}),
       priceTiers: [...tables.productPriceTiers.values()]
         .filter((tier) => tier.productId === product.id)
         .sort((a, b) => a.minQuantity - b.minQuantity)
@@ -928,8 +984,8 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
         const row = tables.products.get((args.where as { id: string }).id);
         if (!row) return null;
         const include = args.include as Args | undefined;
-        if (include && (include.images || include.category || include.seller)) {
-          return attachProduct(row);
+        if (include && (include.images || include.category || include.seller || include.supplierDetail)) {
+          return attachProduct(row, undefined, Boolean(include.supplierDetail));
         }
         const select = args.select as Args | undefined;
         return select ? project(attachProduct(row), select) : { ...row };
@@ -1056,6 +1112,11 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
           ownerId: String(data.ownerId),
           categoryId: String(data.categoryId),
           supplierProductId,
+          inventorySource: String(data.inventorySource ?? "OWN_STOCK"),
+          stockAvailability:
+            data.stockAvailability === undefined ? null : (data.stockAvailability as string | null),
+          stockConfirmedAt:
+            data.stockConfirmedAt instanceof Date ? data.stockConfirmedAt : null,
           title: String(data.title),
           slug: String(data.slug),
           description: String(data.description ?? ""),
@@ -1300,6 +1361,151 @@ export function createFakeMarketplaceStore(): FakeMarketplaceStore {
         };
         tables.supplierProducts.set(row.id, row);
         return { ...row };
+      },
+    },
+
+    listingSupplierDetail: {
+      async findUnique(args) {
+        store.operations.push("listingSupplierDetail.findUnique");
+        const productId = (args.where as { productId: string }).productId;
+        const row = [...tables.listingSupplierDetails.values()].find(
+          (detail) => detail.productId === productId
+        );
+        return row ? { ...row } : null;
+      },
+      async upsert(args) {
+        store.operations.push("listingSupplierDetail.upsert");
+        const where = args.where as { productId: string };
+        const existing = [...tables.listingSupplierDetails.values()].find(
+          (detail) => detail.productId === where.productId
+        );
+        if (existing) {
+          merge(existing as unknown as Record<string, unknown>, args.update as Args);
+          existing.updatedAt = new Date();
+          return { ...existing };
+        }
+        const data = args.create as Args;
+        const row: ListingSupplierDetailRow = {
+          id: randomUUID(),
+          productId: String(data.productId),
+          supplierName: (data.supplierName as string | null) ?? null,
+          supplierContact: (data.supplierContact as string | null) ?? null,
+          supplierReferenceCode: (data.supplierReferenceCode as string | null) ?? null,
+          purchasePriceCents: (data.purchasePriceCents as number | null) ?? null,
+          currency: String(data.currency ?? "KES"),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        tables.listingSupplierDetails.set(row.id, row);
+        return { ...row };
+      },
+      async create(args) {
+        store.operations.push("listingSupplierDetail.create");
+        const data = args.data as Args;
+        for (const other of tables.listingSupplierDetails.values()) {
+          if (other.productId === String(data.productId)) {
+            throw new PrismaKnownError(
+              "P2002",
+              "Unique constraint failed on listing_supplier_details.product_id"
+            );
+          }
+        }
+        const row: ListingSupplierDetailRow = {
+          id: randomUUID(),
+          productId: String(data.productId),
+          supplierName: (data.supplierName as string | null) ?? null,
+          supplierContact: (data.supplierContact as string | null) ?? null,
+          supplierReferenceCode: (data.supplierReferenceCode as string | null) ?? null,
+          purchasePriceCents: (data.purchasePriceCents as number | null) ?? null,
+          currency: String(data.currency ?? "KES"),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        tables.listingSupplierDetails.set(row.id, row);
+        return { ...row };
+      },
+      async updateMany(args) {
+        store.operations.push("listingSupplierDetail.updateMany");
+        const where = args.where as { productId?: string };
+        let count = 0;
+        for (const row of tables.listingSupplierDetails.values()) {
+          if (where.productId && row.productId !== where.productId) continue;
+          merge(row as unknown as Record<string, unknown>, args.data as Args);
+          row.updatedAt = new Date();
+          count++;
+        }
+        return { count };
+      },
+      async deleteMany(args) {
+        store.operations.push("listingSupplierDetail.deleteMany");
+        const where = args.where as { productId?: string };
+        let count = 0;
+        for (const [id, row] of [...tables.listingSupplierDetails.entries()]) {
+          if (where.productId && row.productId !== where.productId) continue;
+          tables.listingSupplierDetails.delete(id);
+          count++;
+        }
+        return { count };
+      },
+    },
+
+    stockConfirmationRequest: {
+      async findMany(args = {}) {
+        store.operations.push("stockConfirmationRequest.findMany");
+        const where = (args.where ?? {}) as Args;
+        const rows = [...tables.stockConfirmationRequests.values()].filter((row) => {
+          if (typeof where.productId === "string" && row.productId !== where.productId) return false;
+          if (where.productId && typeof where.productId === "object" && "in" in where.productId) {
+            if (!(where.productId as { in: string[] }).in.includes(row.productId)) return false;
+          }
+          if (typeof where.buyerId === "string" && row.buyerId !== where.buyerId) return false;
+          if (typeof where.status === "string" && row.status !== where.status) return false;
+          return true;
+        });
+        return rows.map((row) => project(row, args.select as Args | undefined));
+      },
+      async findFirst(args = {}) {
+        store.operations.push("stockConfirmationRequest.findFirst");
+        const where = (args.where ?? {}) as Args;
+        const row = [...tables.stockConfirmationRequests.values()].find((candidate) => {
+          if (typeof where.productId === "string" && candidate.productId !== where.productId)
+            return false;
+          if (typeof where.buyerId === "string" && candidate.buyerId !== where.buyerId)
+            return false;
+          if (typeof where.status === "string" && candidate.status !== where.status) return false;
+          return true;
+        });
+        return row ? project(row, args.select as Args | undefined) : null;
+      },
+      async create(args) {
+        store.operations.push("stockConfirmationRequest.create");
+        const data = args.data as Args;
+        const row: StockConfirmationRequestRow = {
+          id: randomUUID(),
+          productId: String(data.productId),
+          buyerId: String(data.buyerId),
+          status: String(data.status ?? "PENDING"),
+          requestedAt: new Date(),
+          resolvedAt: null,
+        };
+        tables.stockConfirmationRequests.set(row.id, row);
+        return project(row, args.select as Args | undefined);
+      },
+      async updateMany(args) {
+        store.operations.push("stockConfirmationRequest.updateMany");
+        const where = args.where as Args;
+        let count = 0;
+        for (const row of tables.stockConfirmationRequests.values()) {
+          if (typeof where.productId === "string" && row.productId !== where.productId) continue;
+          if (typeof where.buyerId === "string" && row.buyerId !== where.buyerId) continue;
+          if (typeof where.status === "string" && row.status !== where.status) continue;
+          if (where.id && typeof where.id === "object" && "in" in where.id) {
+            if (!(where.id as { in: string[] }).in.includes(row.id)) continue;
+          }
+          merge(row as unknown as Record<string, unknown>, args.data as Args);
+          count++;
+        }
+        return { count };
       },
     },
 
@@ -2106,6 +2312,9 @@ export function seedProduct(
     ownerId: overrides.ownerId,
     categoryId: overrides.categoryId,
     supplierProductId: overrides.supplierProductId ?? null,
+    inventorySource: overrides.inventorySource ?? "OWN_STOCK",
+    stockAvailability: overrides.stockAvailability ?? null,
+    stockConfirmedAt: overrides.stockConfirmedAt ?? null,
     title: overrides.title ?? "Test listing",
     slug: overrides.slug ?? `test-listing-${randomUUID().slice(0, 8)}`,
     description: overrides.description ?? "A listing used by the test suite.",

@@ -17,4 +17,5 @@ export const NOTIFICATION_ICONS: Record<NotificationType, LucideIcon> = {
   LISTING_STATUS: Info,
   SYSTEM: Info,
   PROMOTION: Tag,
+  STOCK_CONFIRMATION: Package,
 };

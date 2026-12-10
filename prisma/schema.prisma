@@ -82,6 +82,35 @@ enum ListingStatus {
   REMOVED
 }
 
+/// Where a listing's stock physically sits.
+///
+/// - `OWN_STOCK` (default) keeps the exact-quantity behaviour every listing
+///   created before this column existed has — backward compatible by default.
+/// - `SUPPLIER_STOCK` means an external supplier holds the units. The exact
+///   count may be unknown: `quantity` stays 0 (never a fabricated number)
+///   and buyers see `stockAvailability` instead of a remaining count.
+enum InventorySource {
+  OWN_STOCK
+  SUPPLIER_STOCK
+}
+
+/// Buyer-facing availability for supplier-sourced listings, used when the
+/// exact remaining quantity is unknown. A last-known seller-confirmed
+/// snapshot — never a live reservation and never a fake quantity.
+enum ListingAvailability {
+  IN_STOCK
+  LIMITED_STOCK
+  AVAILABLE_ON_ORDER
+  OUT_OF_STOCK
+}
+
+/// Lifecycle of one buyer's "is this really available?" request.
+enum StockConfirmationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
 enum CampaignStatus {
   DRAFT
   SCHEDULED
@@ -407,6 +436,7 @@ enum NotificationType {
   NEW_REVIEW
   SYSTEM
   PROMOTION
+  STOCK_CONFIRMATION
 }
 
 enum NotificationChannel {
@@ -519,6 +549,7 @@ model User {
   buyerProtectionCases BuyerProtectionCase[] @relation("ProtectionCaseBuyer")
   protectionEvidence BuyerProtectionEvidence[]
   supplierFulfilments SupplierFulfilment[]
+  stockConfirmationRequests StockConfirmationRequest[]
   suppliersVerified Supplier[] @relation("SupplierVerifiedBy")
   supplierProductsReviewed SupplierProduct[] @relation("SupplierProductReviewedBy")
   supplierProductVerifications SupplierProductVerification[] @relation("SupplierProductVerifiedBy")
@@ -685,6 +716,21 @@ model Product {
   availableSizes String?          @map("available_sizes")
   packSize       String?          @map("pack_size")
   quantity       Int              @default(1)
+  /// OWN_STOCK (default): `quantity` is the exact remaining count — exactly
+  /// what every listing created before this column existed stores, so the
+  /// migration changes no existing row's inventory. SUPPLIER_STOCK: a
+  /// positive `quantity` is a known supplier count; 0 means the exact count
+  /// is UNKNOWN and must never be presented as (or replaced by) a fabricated
+  /// number — buyers see `stockAvailability` instead.
+  inventorySource InventorySource  @default(OWN_STOCK) @map("inventory_source")
+  /// Buyer-facing availability for supplier-sourced listings. Null for
+  /// OWN_STOCK listings, whose availability is driven by `quantity`.
+  stockAvailability ListingAvailability? @map("stock_availability")
+  /// Last time a seller/admin confirmed supplier availability for this
+  /// listing. Confirmations go stale after 48h (SUPPLIER_STOCK_MAX_AGE_HOURS
+  /// in src/lib/inventory/supplier-stock.ts). Seller/admin data: never
+  /// selected into buyer-facing projections.
+  stockConfirmedAt DateTime?       @map("stock_confirmed_at")
   contactPreference ContactPreference @default(ANY) @map("contact_preference")
   county         String
   subCounty      String?          @map("sub_county")
@@ -714,6 +760,10 @@ model Product {
   supplierProductId String? @map("supplier_product_id") @db.Uuid
   supplierListingCost SupplierListingCost?
   supplierFulfilments SupplierFulfilment[]
+  /// Private seller-entered sourcing details (name/contact/reference/purchase
+  /// price). Present only for SUPPLIER_STOCK listings; never buyer-readable.
+  supplierDetail ListingSupplierDetail?
+  stockConfirmationRequests StockConfirmationRequest[]
   // Note: Uniqueness for (sellerId, supplierProductId) where supplierProductId IS NOT NULL
   // and status != 'REMOVED' is enforced at the database level via a partial unique index
   // in prisma/migrations/20261025110000_unique_seller_supplier_product/migration.sql
@@ -2027,6 +2077,59 @@ model SupplierReturnRequest {
   @@index([status, requestedAt])
   @@index([orderId])
   @@map("supplier_return_requests")
+}
+
+// ─── Supplier-based inventory (listing-level) ──────────────────────────────
+// A listing sourced from an external supplier where the seller may not know
+// the exact remaining count. These tables are SELLER/ADMIN data only: every
+// buyer-facing projection uses an explicit allowlist select (see
+// src/lib/catalog/public-product.ts and src/lib/dropshipping/selects.ts)
+// and must never include them.
+
+/// Optional private sourcing details a seller entered for a SUPPLIER_STOCK
+/// listing. Kept on its own table — rather than columns on `products` — so a
+/// buyer-facing query that forgets to narrow its select still cannot leak
+/// supplier contacts or purchase prices: the relation is simply never
+/// included. When the listing links an approved `SupplierProduct`, the
+/// vetted supplier record remains the source of truth for name/contact and
+/// this row only fills the seller's own notes.
+model ListingSupplierDetail {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId     String  @unique @map("product_id") @db.Uuid
+  supplierName  String? @map("supplier_name")
+  supplierContact String? @map("supplier_contact")
+  /// The supplier's own reference/SKU for this item (not MaliHub's SKU).
+  supplierReferenceCode String? @map("supplier_reference_code")
+  /// What the seller pays the supplier, in cents. Private: never exposed to
+  /// buyers and never written to audit metadata (see audit-service rules).
+  purchasePriceCents Int? @map("purchase_price_cents")
+  currency      String  @default("KES") @db.VarChar(3)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("listing_supplier_details")
+}
+
+/// A buyer's request that the seller confirm supplier availability before
+/// payment. One live (PENDING) row per (product, buyer); a request is
+/// idempotent, and confirming the listing resolves every pending row and
+/// notifies those buyers that checkout is unblocked.
+model StockConfirmationRequest {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  buyerId    String  @map("buyer_id") @db.Uuid
+  status     StockConfirmationStatus @default(PENDING)
+  requestedAt DateTime @default(now()) @map("requested_at")
+  resolvedAt DateTime? @map("resolved_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  buyer   User    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([productId, status])
+  @@index([buyerId, status])
+  @@map("stock_confirmation_requests")
 }
 
 

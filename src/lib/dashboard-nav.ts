@@ -37,6 +37,7 @@ export function buildDashboardNav({
     if (sellerVerified || isAdmin) {
       primary.push(
         { label: "Products", href: `${SELLER_DASHBOARD_PATH}/products` },
+        { label: "Supplier stock", href: `${SELLER_DASHBOARD_PATH}/inventory` },
         { label: "Supplier orders", href: `${SELLER_DASHBOARD_PATH}/supplier-orders` },
         { label: "Sales", href: `${SELLER_DASHBOARD_PATH}/sales` },
       );
@@ -54,6 +55,7 @@ export function buildDashboardNav({
   if (isAdmin) account.push(
     { label: "Admin", href: ADMIN_DASHBOARD_PATH },
     { label: "Private sourcing", href: "/admin/private-sourcing" },
+    { label: "Inventory", href: "/admin/inventory" },
   );
 
   // Phone sub-navigation shown only inside /seller (the bottom bar stays at five tabs).

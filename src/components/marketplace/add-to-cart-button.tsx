@@ -19,6 +19,7 @@ export function AddToCartButton({
   productId,
   status,
   stock,
+  purchasable,
   isLoggedIn,
   redirectTo,
   quantity = 1,
@@ -27,6 +28,12 @@ export function AddToCartButton({
   productId: string;
   status: string;
   stock: number;
+  /**
+   * Supplier-sourced listings pass the server-computed availability here:
+   * an unknown-count listing has stock 0 but IS purchasable, so the plain
+   * `stock >= 1` rule must not mark it sold out. Omitted → classic rule.
+   */
+  purchasable?: boolean;
   isLoggedIn: boolean;
   redirectTo: string;
   quantity?: number;
@@ -37,7 +44,8 @@ export function AddToCartButton({
   const [added, setAdded] = useState(false);
 
   const isActive = status === "ACTIVE";
-  const soldOut = !isActive || stock < 1;
+  const soldOut =
+    !isActive || (purchasable !== undefined ? !purchasable : stock < 1);
 
   if (!isLoggedIn) {
     return (

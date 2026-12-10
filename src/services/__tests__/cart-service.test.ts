@@ -108,6 +108,7 @@ describe("cart — adding items", () => {
         },
       },
       product: store.product,
+      stockConfirmationRequest: store.stockConfirmationRequest,
     } as unknown as ReturnType<typeof asCartStore>;
 
     const cart = await service.addToCart(racedDb, BUYER_A, product.id, 2);

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
+import { sendRegistrationPush } from "@/services/admin-push-service";
 import { logServerError } from "@/lib/safe-log";
 import { shouldLinkUnmappedAccountsByEmail } from "@/lib/auth/config";
 import { authIdentityFromProviderSession } from "@/lib/auth/identity";
@@ -74,11 +75,13 @@ export async function provisionUserRows(
   context: "sign-up" | "sign-in" | "oauth return"
 ): Promise<{ userId: string | null; error: Error | null }> {
   try {
-    const userId = await ensureUserProvisioned(
-      prisma,
+    let newAccount = false;
+    const userId = await prisma.$transaction((tx) => ensureUserProvisioned(
+      tx,
       authIdentityFromProviderSession(session),
-      { linkUnmappedByEmail: shouldLinkUnmappedAccountsByEmail() }
-    );
+      { linkUnmappedByEmail: shouldLinkUnmappedAccountsByEmail(), onNewAccount: () => { newAccount = true; } }
+    ));
+    if (newAccount) await sendRegistrationPush();
     return { userId, error: null };
   } catch (error) {
     // Database/SDK messages may contain credentials or personal data.
@@ -111,7 +114,11 @@ export async function completeUserProfile(
   session: AuthIdentity,
   input: CompleteProfileInput
 ): Promise<{ userId: string; role: CompletedProfileRole; wantsToSell: boolean }> {
-  return saveCompletedProfile(prisma, authIdentityFromProviderSession(session), input, {
+  let newAccount = false;
+  const result = await saveCompletedProfile(prisma, authIdentityFromProviderSession(session), input, {
     linkUnmappedByEmail: shouldLinkUnmappedAccountsByEmail(),
+    onNewAccount: () => { newAccount = true; },
   });
+  if (newAccount) await sendRegistrationPush();
+  return result;
 }

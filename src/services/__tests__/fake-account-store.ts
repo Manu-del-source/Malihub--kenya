@@ -50,7 +50,11 @@ export type UserRow = {
 };
 
 /** `role`/`phone`/flags are optional here because Postgres defaults them. */
+type FakeNotification = { userId: string; type: string; title: string; body: string; linkUrl?: string };
+
 export type UserCreate = {
+  notifications?: { create: Omit<FakeNotification, "userId"> };
+  onboardingEmails?: { create: { kind: string; status: string } };
   id: string;
   email: string;
   authUserId?: string | null;
@@ -89,6 +93,7 @@ export type SellerRow = {
 };
 
 export type Tables = {
+  notifications: FakeNotification[];
   users: Map<string, UserRow>;
   profiles: Map<string, ProfileRow>;
   sellers: Map<string, SellerRow>;
@@ -121,7 +126,9 @@ export type FakeStore = {
   operations: string[];
   /** Deterministic replacement for `randomUUID()` — see `nextUserId`. */
   idSequence: string[];
+  notification: { createMany(args: { data: FakeNotification[] }): Promise<{ count: number }> };
   user: {
+    findMany(args: { where: { role: { in: UserRole[] }; isActive: boolean; isBanned: boolean }; select: unknown }): Promise<{ id: string }[]>;
     create(args: { where?: never; data: UserCreate; select?: unknown }): Promise<UserProjection>;
     update(args: { where: { id: string }; data: UserUpdate }): Promise<UserProjection>;
     findFirst(args: {
@@ -155,15 +162,17 @@ export type FakeStore = {
 };
 
 export function createFakeAccountStore(): FakeStore {
-  const tables: Tables = { users: new Map(), profiles: new Map(), sellers: new Map(), authSessionActivities: new Map() };
+  const tables: Tables = { notifications: [], users: new Map(), profiles: new Map(), sellers: new Map(), authSessionActivities: new Map() };
 
   const snapshot = () => ({
+    notifications: [...tables.notifications],
     users: new Map(tables.users),
     profiles: new Map(tables.profiles),
     sellers: new Map(tables.sellers),
     authSessionActivities: new Map(tables.authSessionActivities),
   });
   const restore = (snap: ReturnType<typeof snapshot>) => {
+    tables.notifications.splice(0, tables.notifications.length, ...snap.notifications);
     tables.users.clear();
     tables.profiles.clear();
     tables.sellers.clear();
@@ -198,7 +207,16 @@ export function createFakeAccountStore(): FakeStore {
     tables,
     operations: [],
     idSequence: [],
+    notification: {
+      async createMany({ data }) {
+        tables.notifications.push(...data);
+        return { count: data.length };
+      },
+    },
     user: {
+      async findMany({ where }) {
+        return [...tables.users.values()].filter((u) => where.role.in.includes(u.role) && u.isActive === where.isActive && u.isBanned === where.isBanned).map(({ id }) => ({ id }));
+      },
       async create({ data }) {
         store.operations.push(`user.create:${data.authUserId ?? "legacy"}`);
         const inserted: UserRow = {
@@ -213,6 +231,7 @@ export function createFakeAccountStore(): FakeStore {
         };
         assertUniqueUser(inserted, inserted.id);
         tables.users.set(inserted.id, inserted);
+        if (data.notifications) tables.notifications.push({ ...data.notifications.create, userId: inserted.id });
         return projectUser(inserted);
       },
       async update({ where, data }) {

@@ -531,6 +531,7 @@ model User {
   wishlists       Wishlist[]
   reviews         Review[]         @relation("ReviewAuthor")
   notifications   Notification[]
+  adminPushSubscriptions AdminPushSubscription[]
   onboardingEmails OnboardingEmail[]
   chatsAsBuyer    Chat[]           @relation("ChatBuyer")
   chatsAsSeller   Chat[]           @relation("ChatSeller")
@@ -2143,4 +2144,15 @@ model SiteExperienceSetting {
   updatedAt DateTime  @updatedAt @map("updated_at")
 
   @@map("site_experience_settings")
+}
+
+model AdminPushSubscription {
+  endpoint String @id
+  userId String @map("user_id") @db.Uuid
+  p256dh String
+  auth String
+  createdAt DateTime @default(now()) @map("created_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("admin_push_subscriptions")
 }

@@ -57,7 +57,7 @@ export class AuthServiceError extends Error {
 }
 
 /** Any handle that can read/write the app rows: `PrismaClient` or a `$transaction` client. */
-export type AccountDataStore = Pick<PrismaClient, "user" | "profile" | "seller">;
+export type AccountDataStore = Pick<PrismaClient, "user" | "profile" | "seller" | "notification">;
 
 /** The subset of `PrismaClient` needed to open a transaction. */
 export type TransactionalAccountDataStore = Pick<PrismaClient, "$transaction">;
@@ -178,6 +178,8 @@ export async function readApplicationAccess(
  */
 export type ProvisioningOptions = {
   linkUnmappedByEmail?: boolean;
+  /** Called only on a new application row; callers send push only after commit. */
+  onNewAccount?: () => void;
 };
 
 type UserRow = {
@@ -320,6 +322,15 @@ export async function resolveApplicationUserId(
       email: identity.email,
       phone: identity.phone,
       emailVerified: identity.emailVerified,
+      notifications: {
+        create: {
+          type: "SYSTEM",
+          title: "Welcome to MaliHub Kenya!",
+          body: "Thank you for joining MaliHub. Explore products, discover deals and shop with us. We're happy to have you here!",
+          linkUrl: "/marketplace",
+        },
+      },
+      onboardingEmails: { create: { kind: "BUYER_WELCOME", status: "PENDING" } },
     },
     select: {
       id: true,
@@ -332,6 +343,23 @@ export async function resolveApplicationUserId(
     },
   })) as UserRow;
 
+  const admins = await db.user.findMany({
+    where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, isActive: true, isBanned: false },
+    select: { id: true },
+  });
+  if (admins.length) {
+    await db.notification.createMany({
+      data: admins.map(({ id }) => ({
+        userId: id,
+        type: "SYSTEM",
+        title: "New MaliHub registration",
+        body: `${identity.fullName.trim() || "A new user"} has signed up to MaliHub.`,
+        linkUrl: `/admin/users/${created.id}`,
+      })),
+    });
+  }
+
+  options.onNewAccount?.();
   return created;
 }
 

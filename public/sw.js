@@ -77,3 +77,22 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try { payload = event.data?.json() || {}; } catch {}
+  event.waitUntil(self.registration.showNotification(
+    payload.title || "MaliHub",
+    { body: payload.body || "You have a new notification.", icon: "/pwa-icon-192", badge: "/pwa-icon-192", data: { url: "/admin/users" } }
+  ));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL("/admin/users", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+    const client = clients.find((candidate) => candidate.url === url);
+    if (client) return client.focus();
+    return self.clients.openWindow(url);
+  }));
+});

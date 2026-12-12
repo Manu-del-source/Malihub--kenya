@@ -19,7 +19,7 @@ export const merchantProductWhere = {
 
 export const merchantProductSelect = {
   id: true, slug: true, title: true, description: true, priceCents: true,
-  quantity: true, inventorySource: true, stockAvailability: true,
+  quantity: true, inventorySource: true, stockAvailability: true, stockConfirmedAt: true,
   condition: true, brand: true, status: true,
   category: { select: { name: true, slug: true } },
   images: { select: { url: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { id: "asc" }] },
@@ -50,7 +50,7 @@ function imageUrl(value: string): string | null {
   }
 }
 
-export function renderMerchantFeed(products: MerchantProduct[], baseUrl: string): string {
+export function renderMerchantFeed(products: MerchantProduct[], baseUrl: string, now = new Date()): string {
   const items = products.flatMap((product) => {
     // Defense in depth: never expose seed or non-active products even if a caller
     // accidentally passes them. Keep active out-of-stock offers updated honestly.
@@ -69,14 +69,16 @@ export function renderMerchantFeed(products: MerchantProduct[], baseUrl: string)
       tag("link", link),
       tag("image_link", images[0]),
       ...images.slice(1, 11).map((url) => tag("additional_image_link", url)),
-      // Supplier listings map from their confirmed availability — an unknown
-      // supplier count (quantity 0) must never be advertised as out of stock.
+      // Unknown supplier counts need a fresh confirmation; undated on-order
+      // goods are not eligible for immediate-purchase advertising.
       tag(
         "availability",
         merchantAvailability({
           inventorySource: product.inventorySource,
           quantity: product.quantity,
           stockAvailability: product.stockAvailability,
+          stockConfirmedAt: product.stockConfirmedAt,
+          now,
         })
       ),
       tag("price", `${(product.priceCents / 100).toFixed(2)} KES`),

@@ -42,6 +42,16 @@ describe("product SEO", () => {
     assert.equal("aggregateRating" in item, false);
     assert.equal(productStructuredData({ ...product, quantity: 0, condition: "GOOD" }, true, baseUrl)!["@graph"][0]!.offers?.availability, "https://schema.org/OutOfStock");
   });
+  it("aligns supplier offer markup with merchant feed without exposing confirmation timestamps", () => {
+    const supplier = { ...product, inventorySource: "SUPPLIER_STOCK", stockAvailability: "IN_STOCK", quantity: 0 };
+    const fresh = productStructuredData({ ...supplier, stockConfirmedAt: new Date() }, true, baseUrl)!;
+    const stale = productStructuredData({ ...supplier, stockConfirmedAt: new Date(Date.now() - 49 * 3600000) }, true, baseUrl)!;
+    const onOrder = productStructuredData({ ...supplier, stockAvailability: "AVAILABLE_ON_ORDER", stockConfirmedAt: new Date() }, true, baseUrl)!;
+    assert.equal(fresh["@graph"][0].offers.availability, "https://schema.org/InStock");
+    assert.equal(stale["@graph"][0].offers.availability, "https://schema.org/OutOfStock");
+    assert.equal(onOrder["@graph"][0].offers.availability, "https://schema.org/OutOfStock");
+    assert.doesNotMatch(JSON.stringify(fresh), /stockConfirmedAt/);
+  });
   it("safely embeds seller-controlled JSON-LD", () => {
     const value = { description: "</script><script>alert(1)</script>" };
     const serialized = serializeJsonLd(value);

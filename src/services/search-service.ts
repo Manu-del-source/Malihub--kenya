@@ -195,9 +195,9 @@ export async function getListingBySlug(rawSlug: string) {
       category: { slug: { notIn: ["vehicles", "property"] } },
     },
     // ownerId is used only by server-side visibility/contact checks.
-    select: { ...PUBLIC_PRODUCT_SELECT, ownerId: true, owner: { select: { role: true } } },
+    select: { ...PUBLIC_PRODUCT_SELECT, stockConfirmedAt: true, ownerId: true, owner: { select: { role: true } } },
   });
-  return product ? { ...toPublicProduct(product), ownerId: product.ownerId, ownerRole: product.owner.role } : null;
+  return product ? { ...toPublicProduct(product), stockConfirmedAt: product.stockConfirmedAt, ownerId: product.ownerId, ownerRole: product.owner.role } : null;
 }
 
 /**
@@ -211,9 +211,9 @@ export async function getListingById(productId: string) {
   }
   const product = await prisma.product.findFirst({
     where: { id: productId, category: { slug: { not: "vehicles" } } },
-    select: { ...PUBLIC_PRODUCT_SELECT, ownerId: true, owner: { select: { role: true } } },
+    select: { ...PUBLIC_PRODUCT_SELECT, stockConfirmedAt: true, ownerId: true, owner: { select: { role: true } } },
   });
-  return product ? { ...toPublicProduct(product), ownerId: product.ownerId, ownerRole: product.owner.role } : null;
+  return product ? { ...toPublicProduct(product), stockConfirmedAt: product.stockConfirmedAt, ownerId: product.ownerId, ownerRole: product.owner.role } : null;
 }
 
 export async function getSimilarListings(productId: string, categoryId: string, county: string) {

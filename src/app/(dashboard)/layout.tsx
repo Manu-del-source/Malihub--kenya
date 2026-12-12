@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LogOut, Search, ShoppingCart, UserRound } from "lucide-react";
+import { Bot, LogOut, Search, ShoppingCart, UserRound } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { isAdministratorRole, requireUser } from "@/lib/auth";
@@ -52,6 +52,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0 md:gap-4">
+            <Link href="/messages/assistant" aria-label="Ask MaliBot" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-primary-300 hover:bg-primary/20">
+              <Bot className="h-5 w-5" aria-hidden />
+              <span>MaliBot</span>
+            </Link>
             <NotificationBell isSignedIn />
             <Link href="/account" className="hidden items-center gap-2 rounded-lg px-2 py-1.5 text-muted-foreground transition hover:bg-foreground/5 hover:text-foreground md:flex">
               <UserRound className="h-5 w-5" aria-hidden />

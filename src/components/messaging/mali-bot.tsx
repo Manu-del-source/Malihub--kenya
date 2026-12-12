@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bot, Send } from "lucide-react";
-import { supportWhatsAppUrl, SUPPORT_WHATSAPP_DISPLAY } from "@/lib/support";
+import { supportWhatsAppUrl } from "@/lib/support";
 
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: string[] };
 
@@ -87,7 +87,7 @@ export function MaliBot() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">MaliBot AI Support</p>
-          <p className="text-xs text-muted-foreground">MaliHub Kenya · {busy ? "Replying…" : "Ask us anything"}</p>
+          <p className="text-xs text-muted-foreground">MaliHub Kenya · {busy ? "Replying…" : "MaliHub support"}</p>
         </div>
         <a
           href={supportWhatsAppUrl("Hello MaliHub support, I need help.")}

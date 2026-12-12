@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ShoppingCart, UserRound } from "lucide-react";
+import { Bot, ShoppingCart, UserRound } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { MarketplaceBrowser } from "@/components/marketplace/marketplace-browser";
 
@@ -31,6 +31,9 @@ export default async function BuyerAppPage({ searchParams }: BuyerAppPageProps) 
             </span>
           </Link>
           <nav aria-label="Buyer shortcuts" className="flex items-center gap-1">
+            <Link href="/messages/assistant" aria-label="Ask MaliBot" className="flex h-10 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-primary-300 hover:bg-primary/20">
+              <Bot className="h-5 w-5" aria-hidden /><span>MaliBot</span>
+            </Link>
             <Link href="/buyer/cart" aria-label="Shopping cart" className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground">
               <ShoppingCart className="h-5 w-5" aria-hidden />
             </Link>

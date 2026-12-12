@@ -19,8 +19,8 @@ type Row = {
 
 export function MessageCenterHub({ unread }: { unread: HubUnread }) {
   const rows: Row[] = [
-    { label: "Contact MaliHub Support", hint: "Speak to our support team on WhatsApp", href: supportWhatsAppUrl(), icon: Headset, tile: "from-emerald-400 to-emerald-600", external: true },
     { label: "MaliBot AI Support", hint: "Instant help with orders, payments and accounts", href: "/messages/assistant", icon: Bot, tile: "from-pink-400 to-rose-500" },
+    { label: "Contact MaliHub Support", hint: "Speak to our support team on WhatsApp", href: supportWhatsAppUrl(), icon: Headset, tile: "from-emerald-400 to-emerald-600", external: true },
     { label: "System Messages", href: "/notifications?group=system", icon: Megaphone, tile: "from-yellow-300 to-amber-500", badge: unread.system },
     { label: "Order Updates", href: "/notifications?group=orders", icon: ClipboardList, tile: "from-lime-400 to-green-500", badge: unread.orders },
     { label: "Promotions", href: "/notifications?group=promotions", icon: Tag, tile: "from-orange-400 to-orange-600", badge: unread.promotions },

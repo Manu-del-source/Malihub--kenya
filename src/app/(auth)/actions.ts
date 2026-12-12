@@ -585,7 +585,8 @@ export async function completeProfileAction(
   const { identity } = guarded;
 
   try {
-    const { wantsToSell } = await completeUserProfile(identity, parsed.data);
+    const { userId, wantsToSell } = await completeUserProfile(identity, parsed.data);
+    await retryOnboardingWelcomeEmails(userId);
 
     // No session refresh follows this write, and that is the point: onboarding
     // state is never stored in the auth token, so the next request simply reads

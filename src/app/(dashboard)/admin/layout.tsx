@@ -1,6 +1,7 @@
 import { requireAdministrator } from "@/lib/auth";
 import { Container } from "@/components/ui/container";
 import { AdminSectionNav } from "@/components/shell/admin/admin-section-nav";
+import { AdminPushToggle } from "@/components/shell/admin/admin-push-toggle";
 
 /**
  * The gate in front of every `/admin` screen.
@@ -40,6 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </p>
           </div>
           <AdminSectionNav />
+          <AdminPushToggle />
         </Container>
       </div>
       <main>{children}</main>

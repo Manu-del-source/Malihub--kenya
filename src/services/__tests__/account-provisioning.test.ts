@@ -504,3 +504,18 @@ describe("enableSelling — post-onboarding seller opt-in", () => {
     assert.equal(store.tables.users.get(userId)?.role, "BUYER");
   });
 });
+
+describe("registration notifications", () => {
+  it("welcomes a new account and alerts only active administrators once", async () => {
+    const store = createFakeAccountStore();
+    const admin = seedLegacyRow(store, { role: "SUPER_ADMIN", email: "admin@example.com" });
+    const banned = seedLegacyRow(store, { role: "ADMIN", email: "banned@example.com", isBanned: true });
+    const buyer = seedLegacyRow(store, { role: "BUYER", email: "buyer@example.com" });
+    const id = await ensureUserProvisioned(asStore(store), IDENTITY);
+    await ensureUserProvisioned(asStore(store), IDENTITY);
+    assert.equal(store.tables.notifications.length, 2);
+    assert.equal(store.tables.notifications.find((n) => n.userId === id)?.linkUrl, "/marketplace");
+    assert.equal(store.tables.notifications.find((n) => n.userId === admin.id)?.linkUrl, `/admin/users/${id}`);
+    assert.ok(!store.tables.notifications.some((n) => n.userId === banned.id || n.userId === buyer.id));
+  });
+});

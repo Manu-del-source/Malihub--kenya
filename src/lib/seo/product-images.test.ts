@@ -6,8 +6,10 @@ import { productImageNamePrefix, productPhotoAlt, sitemapImageLocations } from "
 describe("product image SEO", () => {
   it("uses original secure public URLs, deduplicates and XML-escapes query parameters", () => {
     const a = "https://res.cloudinary.com/demo/image/upload/v123/malihub/products/image-1.webp";
-    const b = "https://res.cloudinary.com/demo/image/upload/v123/malihub/products/image-2.webp?a=1&b=2";
-    assert.deepEqual(sitemapImageLocations([{ url: a }, { url: a }, { url: b }]), [a, b.replace("&", "&amp;")]);
+    const b = "https://res.cloudinary.com/demo/image/upload/v123/malihub/products/image-2.webp?a=1&b=2&c=3";
+    assert.deepEqual(sitemapImageLocations([{ url: a }, { url: a }, { url: b }]), [
+      a, "https://res.cloudinary.com/demo/image/upload/v123/malihub/products/image-2.webp?a=1&amp;b=2&amp;c=3",
+    ]);
   });
   it("supports the installed Next.js image sitemap XML serializer", () => {
     const xml = resolveSitemap([{ url: "https://example.com/products/microwave", images: sitemapImageLocations([

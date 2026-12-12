@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { cn } from "@/utils";
+import { productPhotoAlt } from "@/lib/seo/product-images";
 
 export function ListingGallery({
   images,
@@ -30,7 +31,7 @@ export function ListingGallery({
           {images[active] ? (
             <Image
               src={images[active].url}
-              alt={title}
+              alt={productPhotoAlt(title, active)}
               fill
               sizes="(min-width: 1024px) 56vw, 100vw"
               priority
@@ -71,11 +72,11 @@ export function ListingGallery({
                 key={img.url}
                 type="button"
                 onClick={() => setActive(i)}
-                aria-label={`View photo ${i + 1}`}
+                aria-label={`View ${productPhotoAlt(title, i)}`}
                 aria-current={i === active ? "true" : undefined}
                 className={cn("relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-muted/30 transition sm:h-[4.5rem] sm:w-[4.5rem]", i === active ? "border-primary" : "border-border/60 opacity-75 hover:opacity-100")}
               >
-                <Image src={img.url} alt="" fill sizes="72px" className="object-cover" />
+                <Image src={img.url} alt={productPhotoAlt(title, i)} fill sizes="72px" className="object-cover" />
               </button>
             ))}
           </div>
@@ -116,7 +117,7 @@ export function ListingGallery({
             </>
           )}
           <div className="relative h-full w-full max-w-6xl" onClick={(event) => event.stopPropagation()}>
-            <Image src={images[active].url} alt={title} fill sizes="100vw" priority className="object-contain" />
+            <Image src={images[active].url} alt={productPhotoAlt(title, active)} fill sizes="100vw" priority className="object-contain" />
           </div>
           {hasMultiple && <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1.5 text-sm tabular-nums text-white">{active + 1} / {images.length}</span>}
         </div>

@@ -4,10 +4,13 @@ export type ImageUploadPurpose = "product" | "message";
 export type UploadedImage = { url: string; publicId: string };
 
 /** Uploads to MaliHub's authenticated sanitizer; never uploads directly to Cloudinary. */
-export async function uploadImageFile(file: File, purpose: ImageUploadPurpose): Promise<UploadedImage> {
+export async function uploadImageFile(file: File, purpose: ImageUploadPurpose, productTitle?: string): Promise<UploadedImage> {
   const form = new FormData();
   form.set("purpose", purpose);
   form.set("file", file);
+  if (purpose === "product" && productTitle?.trim()) {
+    form.set("productTitle", productTitle.trim().slice(0, 120));
+  }
   const response = await fetch("/api/uploads/images", {
     method: "POST",
     body: form,

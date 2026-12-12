@@ -1,6 +1,7 @@
 import "server-only";
 import { v2 as cloudinary } from "cloudinary";
 import { randomBytes } from "node:crypto";
+import { productImageNamePrefix } from "@/lib/seo/product-images";
 
 /** All Cloudinary writes are authenticated server-side uploads. */
 export interface CloudinaryAvatarUpload {
@@ -31,10 +32,11 @@ function configureCloudinary(): void {
 }
 
 /** Upload a sanitized WebP into a fixed, server-selected folder. */
-export async function uploadMarketplaceImage(buffer: Buffer, purpose: "product" | "message"): Promise<CloudinaryImageUpload> {
+export async function uploadMarketplaceImage(buffer: Buffer, purpose: "product" | "message", productTitle?: string): Promise<CloudinaryImageUpload> {
   configureCloudinary();
   const folder = purpose === "product" ? "malihub/products" : "malihub/messages";
-  const publicId = `image-${Date.now()}-${randomBytes(16).toString("hex")}`;
+  const prefix = purpose === "product" ? productImageNamePrefix(productTitle) : "image";
+  const publicId = `${prefix}-${Date.now()}-${randomBytes(16).toString("hex")}`;
   const dataUri = `data:image/webp;base64,${buffer.toString("base64")}`;
   const result = await cloudinary.uploader.upload(dataUri, {
     folder,

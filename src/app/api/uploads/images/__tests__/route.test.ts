@@ -10,7 +10,7 @@ let rateAllowed = true;
 let usageProtectionError: Error | null = null;
 let cloudinaryUploadError: Error | null = null;
 const cloudinaryLogs: Array<{ error: unknown; context: unknown }> = [];
-const stored: Array<{ buffer: Buffer; purpose: string }> = [];
+const stored: Array<{ buffer: Buffer; purpose: string; productTitle?: string }> = [];
 class TestImageValidationError extends Error {}
 
 mock.module("server-only", { namedExports: {} });
@@ -48,8 +48,8 @@ mock.module("@/lib/validations/sanitize-image", {
 });
 mock.module("@/lib/cloudinary", {
   namedExports: {
-    uploadMarketplaceImage: async (buffer: Buffer, purpose: "product" | "message") => {
-      stored.push({ buffer, purpose });
+    uploadMarketplaceImage: async (buffer: Buffer, purpose: "product" | "message", productTitle?: string) => {
+      stored.push({ buffer, purpose, productTitle });
       if (cloudinaryUploadError) throw cloudinaryUploadError;
       return { secureUrl: "https://res.cloudinary.com/test/image/upload/malihub/photo.webp", publicId: "malihub/photo" };
     },
@@ -58,10 +58,11 @@ mock.module("@/lib/cloudinary", {
 mock.module("@/lib/safe-log", { namedExports: { logServerError: () => {}, logCloudinaryUploadError: (error: unknown, context: unknown) => { cloudinaryLogs.push({ error, context }); } } });
 
 let route: typeof import("@/app/api/uploads/images/route");
-function makeRequest(purpose: string, bytes: Uint8Array, mime = "image/jpeg", origin = "http://localhost:3000") {
+function makeRequest(purpose: string, bytes: Uint8Array, mime = "image/jpeg", origin = "http://localhost:3000", title?: string | string[]) {
   const form = new FormData();
   form.set("purpose", purpose);
   form.set("file", new File([bytes], "photo.jpg", { type: mime }));
+  for (const value of typeof title === "string" ? [title] : title ?? []) form.append("productTitle", value);
   return new NextRequest("http://localhost:3000/api/uploads/images", {
     method: "POST",
     headers: { host: "localhost:3000", origin },
@@ -141,6 +142,19 @@ describe("authenticated image upload endpoint", () => {
     assert.equal(stored[0]!.buffer.toString(), "clean-webp");
     const body = await response.json();
     assert.equal(body.data.format, "webp");
+  });
+  it("passes an optional bounded product title only after sanitization", async () => {
+    const response = await route.POST(makeRequest("product", JPEG, "image/jpeg", "http://localhost:3000", "MIKA 28L Microwave"));
+    assert.equal(response.status, 200);
+    assert.equal(stored[0]!.productTitle, "MIKA 28L Microwave");
+    assert.equal(stored[0]!.buffer.toString(), "clean-webp");
+  });
+  it("rejects product-title input on chat uploads and duplicates or oversized titles", async () => {
+    for (const [purpose, title] of [["message", "chat"], ["product", ["one", "two"]], ["product", "x".repeat(121)]] as const) {
+      const response = await route.POST(makeRequest(purpose, JPEG, "image/jpeg", "http://localhost:3000", typeof title === "string" ? title : [...title]));
+      assert.equal(response.status, 400);
+    }
+    assert.equal(stored.length, 0);
   });
   it("returns a trace reference and records Cloudinary provider failures", async () => {
     cloudinaryUploadError = Object.assign(new Error("Invalid API key"), { http_code: 401 });

@@ -13,9 +13,11 @@ type ListingImage = ListingInput["images"][number];
 
 export function ImageUploadGrid({
   images,
+  productTitle,
   onChange,
 }: {
   images: ListingImage[];
+  productTitle?: string;
   onChange: (images: ListingImage[]) => void;
 }) {
   const remaining = MAX_SELLER_UPLOAD_IMAGES - images.length;
@@ -36,7 +38,7 @@ export function ImageUploadGrid({
     try {
       for (const file of selected) {
         try {
-          const result = await uploadImageFile(file, "product");
+          const result = await uploadImageFile(file, "product", productTitle);
           uploaded.push({ url: result.url, cloudinaryId: result.publicId });
         } catch (error) {
           toast.error(error instanceof Error ? error.message : "Image upload failed.");

@@ -19,7 +19,7 @@ The server:
 4. Fully decodes the image with Sharp/libvips, with a strict pixel limit.
 5. Rejects malformed, truncated, animated/multi-frame and over-dimension images.
 6. Applies EXIF orientation and re-encodes the decoded pixels as WebP. Source metadata and appended payload bytes are not copied.
-7. Uploads only the sanitized WebP to a fixed server-selected Cloudinary folder with a random public ID, `resource_type=image`, `allowed_formats=[webp]` and `overwrite=false`.
+7. Uploads only the sanitized WebP to a fixed server-selected Cloudinary folder with a randomly suffixed public ID (product photos may have a server-sanitized, bounded title prefix; chat photo IDs remain generic), `resource_type=image`, `allowed_formats=[webp]` and `overwrite=false`.
 
 This is image-content sanitization, not an antivirus scanner. MaliHub currently accepts raster images only; it does not accept arbitrary documents, archives, SVG, HTML, scripts or executables through these upload routes.
 

@@ -4,6 +4,7 @@ import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { storefrontSlug } from "@/lib/catalog/storefront-slug";
 import { populatedCategorySlugs } from "@/lib/seo/catalog";
+import { sitemapImageLocations } from "@/lib/seo/product-images";
 import { productDetailPath } from "@/utils";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.malihubke.online";
@@ -38,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // once the database answers, and the failure is logged rather than swallowed.
   let categories: { id: string; slug: string; parentId: string | null }[] = [];
   let populatedCategories: { categoryId: string }[] = [];
-  let products: { slug: string; updatedAt: Date }[] = [];
+  let products: { slug: string; updatedAt: Date; images: { url: string }[] }[] = [];
   let sellers: { id: string; businessName: string }[] = [];
   try {
     [categories, products, sellers, populatedCategories] = await Promise.all([
@@ -56,7 +57,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             { owner: { role: { in: ["ADMIN", "SUPER_ADMIN"] } } },
           ],
         },
-        select: { slug: true, updatedAt: true },
+        select: {
+          slug: true, updatedAt: true,
+          images: { select: { url: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { id: "asc" }] },
+        },
         take: 45000, // Sitemap protocol cap is 50k URLs per file
         orderBy: { updatedAt: "desc" },
       }),
@@ -93,6 +97,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     (p) => ({
       url: `${BASE_URL}${productDetailPath(p.slug)}`,
       lastModified: p.updatedAt,
+      images: sitemapImageLocations(p.images),
       changeFrequency: "weekly",
       priority: 0.6,
     })

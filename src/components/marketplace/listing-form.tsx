@@ -55,6 +55,7 @@ export function ListingForm({
   });
 
   const images = watch("images");
+  const productTitle = watch("title");
   const isNegotiable = watch("isNegotiable");
   const watchedPriceTiers = watch("priceTiers");
   const inventorySource = watch("inventorySource");
@@ -82,14 +83,6 @@ export function ListingForm({
 
   return (
     <form className="flex flex-col gap-6">
-      <FormField
-        id="images"
-        label="Photos"
-        error={typeof errors.images?.message === "string" ? errors.images.message : undefined}
-      >
-        <ImageUploadGrid images={images} onChange={(imgs) => setValue("images", imgs, { shouldValidate: true })} />
-      </FormField>
-
       <FormField id="title" label="Title" error={errors.title?.message}>
         <Input
           id="title"
@@ -97,6 +90,14 @@ export function ListingForm({
           invalid={!!errors.title}
           {...register("title")}
         />
+      </FormField>
+
+      <FormField
+        id="images"
+        label="Photos"
+        error={typeof errors.images?.message === "string" ? errors.images.message : undefined}
+      >
+        <ImageUploadGrid images={images} productTitle={productTitle} onChange={(imgs) => setValue("images", imgs, { shouldValidate: true })} />
       </FormField>
 
       <FormField id="description" label="Description" error={errors.description?.message}>

@@ -48,10 +48,14 @@ export async function POST(request: NextRequest) {
 
   const purpose = form.get("purpose");
   const file = form.get("file");
+  const productTitle = form.get("productTitle");
   if ((purpose !== "product" && purpose !== "message") || !(file instanceof File) || file.size === 0) {
     return errorResponse("Choose one image to upload.", 400);
   }
-  if (form.getAll("file").length !== 1 || [...form.keys()].some((key) => key !== "purpose" && key !== "file")) {
+  if (form.getAll("file").length !== 1 || form.getAll("purpose").length !== 1 ||
+      form.getAll("productTitle").length > 1 ||
+      [...form.keys()].some((key) => key !== "purpose" && key !== "file" && key !== "productTitle") ||
+      (productTitle !== null && (purpose !== "product" || typeof productTitle !== "string" || productTitle.length > 120))) {
     return errorResponse("Unexpected upload fields.", 400);
   }
   if (file.size > MAX_IMAGE_BYTES) {
@@ -127,7 +131,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const uploaded = await uploadMarketplaceImage(sanitized.buffer, purpose);
+    const uploaded = await uploadMarketplaceImage(sanitized.buffer, purpose,
+      typeof productTitle === "string" ? productTitle : undefined);
     return NextResponse.json({
       success: true,
       data: {

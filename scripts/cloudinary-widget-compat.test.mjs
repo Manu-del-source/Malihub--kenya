@@ -8,7 +8,7 @@ test("product and chat image controls use the authenticated server uploader", as
     readFile(new URL("../src/components/messaging/message-input.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/client-image-upload.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(product, /uploadImageFile\(file, "product"\)/);
+  assert.match(product, /uploadImageFile\(file, "product", productTitle\)/);
   assert.match(chat, /uploadImageFile\(file, "message"\)/);
   assert.match(helper, /\/api\/uploads\/images/);
   assert.doesNotMatch(product, /CldUploadWidget/);

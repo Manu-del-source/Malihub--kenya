@@ -12,6 +12,7 @@ const product = {
   quantity: 2,
   inventorySource: "OWN_STOCK" as const,
   stockAvailability: null,
+  stockConfirmedAt: null,
   condition: "NEW" as const,
   brand: "Ecomax",
   status: "ACTIVE" as const,
@@ -59,4 +60,22 @@ test("strips invalid XML characters and bounds title and description", () => {
   const xml = renderMerchantFeed([{ ...product, title: "x".repeat(160), description: "a\u0000" + "b".repeat(6000) }], base);
   assert.ok(xml.includes("<g:title>" + "x".repeat(150) + "</g:title>"));
   assert.ok(xml.includes("<g:description>a" + "b".repeat(4999) + "</g:description>"));
+});
+
+
+test("never emits undated preorder or invents stock; fresh unknown-count supplier stock is in stock", () => {
+  const now = new Date("2026-12-12T12:00:00Z");
+  const supplier = { ...product, inventorySource: "SUPPLIER_STOCK" as const, quantity: 0 };
+  const cases = [
+    { id: "fresh", stockAvailability: "IN_STOCK" as const, stockConfirmedAt: now, expected: "in_stock" },
+    { id: "limited", stockAvailability: "LIMITED_STOCK" as const, stockConfirmedAt: now, expected: "in_stock" },
+    { id: "pending", stockAvailability: "IN_STOCK" as const, stockConfirmedAt: null, expected: "out_of_stock" },
+    { id: "stale", stockAvailability: "IN_STOCK" as const, stockConfirmedAt: new Date("2026-12-09"), expected: "out_of_stock" },
+    { id: "on-order", stockAvailability: "AVAILABLE_ON_ORDER" as const, stockConfirmedAt: now, expected: "out_of_stock" },
+  ];
+  for (const { expected, ...input } of cases) {
+    const xml = renderMerchantFeed([{ ...supplier, ...input }], base, now);
+    assert.ok(xml.includes(`<g:availability>${expected}</g:availability>`), input.id);
+    assert.doesNotMatch(xml, /preorder|backorder|availability_date|stockConfirmedAt/);
+  }
 });

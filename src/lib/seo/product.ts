@@ -14,6 +14,7 @@ type ProductSeoData = {
    *  callers (fixtures) may omit it — own-stock semantics then apply. */
   inventorySource?: string;
   stockAvailability?: string | null;
+  stockConfirmedAt?: Date | string | null;
   condition: string;
   brand?: string | null;
   county: string;
@@ -74,6 +75,7 @@ export function productStructuredData(product: ProductSeoData, publicListing: bo
           availability: structuredAvailability({
             inventorySource: product.inventorySource ?? "OWN_STOCK",
             quantity: product.quantity,
+            stockConfirmedAt: product.stockConfirmedAt,
             stockAvailability: (product.stockAvailability ?? null) as
               | import("@prisma/client").ListingAvailability
               | null,

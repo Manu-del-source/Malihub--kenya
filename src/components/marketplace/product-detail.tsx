@@ -13,6 +13,7 @@ import {
   availabilityLabel,
   isPurchasableAvailability,
   isQuantityUnknown,
+  requiresStockConfirmation,
 } from "@/lib/inventory/supplier-stock";
 import { StartChatButton } from "@/components/marketplace/start-chat-button";
 import { getSimilarListings } from "@/services/search-service";
@@ -35,7 +36,7 @@ export async function ProductDetail({
   product,
   canonicalPath,
 }: {
-  product: ProductWithRelations & { status: string; ownerId: string; ownerRole?: UserRole };
+  product: ProductWithRelations & { status: string; ownerId: string; ownerRole?: UserRole; stockConfirmedAt?: Date | null };
   canonicalPath: string;
 }) {
   const user = (await getCurrentUser())?.user;
@@ -62,8 +63,13 @@ export async function ProductDetail({
   // "0 available" or, worse, as a fabricated number.
   const supplierStock = product.inventorySource === "SUPPLIER_STOCK";
   const quantityUnknown = isQuantityUnknown(product);
+  const confirmationPending = supplierStock && requiresStockConfirmation(product);
   const supplierAvailabilityLabel = supplierStock
-    ? availabilityLabel(product.stockAvailability)
+    ? confirmationPending
+      ? "Awaiting supplier confirmation"
+      : product.stockAvailability === "AVAILABLE_ON_ORDER"
+        ? "Available on order — shipping date not confirmed"
+        : availabilityLabel(product.stockAvailability)
     : null;
   const availableDetails = [
     product.brand ? ["Brand", product.brand] : null,

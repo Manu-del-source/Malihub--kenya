@@ -1,6 +1,6 @@
 import type { ListingAvailability } from "@prisma/client";
 import { isDemoListing } from "@/lib/catalog/demo-listings";
-import { merchantAvailability } from "@/lib/inventory/supplier-stock";
+import { isPurchasableAvailability } from "@/lib/inventory/supplier-stock";
 
 type GuideListing = {
   id: string;
@@ -74,16 +74,16 @@ const guides: Record<string, readonly Guide[]> = {
 };
 
 function listingAvailability(item: GuideListing) {
-  return merchantAvailability({
-    inventorySource: item.inventorySource ?? "OWN_STOCK",
-    quantity: item.quantity,
-    stockAvailability: item.stockAvailability,
-  });
+  if (item.inventorySource === "SUPPLIER_STOCK") {
+    if (!isPurchasableAvailability(item.stockAvailability)) return "out_of_stock";
+    return item.stockAvailability === "AVAILABLE_ON_ORDER" ? "on_order" : "in_stock";
+  }
+  return item.quantity > 0 ? "in_stock" : "out_of_stock";
 }
 
 export function comparisonAvailability(item: GuideListing): string {
   const availability = listingAvailability(item);
-  if (availability === "preorder") return "Available on order";
+  if (availability === "on_order") return "Available on order";
   if (availability === "in_stock") {
     return item.inventorySource === "SUPPLIER_STOCK" && item.stockAvailability === "LIMITED_STOCK"
       ? "Limited stock" : "In stock";

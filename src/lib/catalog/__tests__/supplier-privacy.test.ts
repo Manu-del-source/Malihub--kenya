@@ -135,7 +135,7 @@ describe("SEO / merchant structured data", () => {
     assert.equal(serialized.includes("Kariobangi"), false, "no supplier name");
     assert.equal(serialized.includes("+254"), false, "no supplier contact");
     assert.equal(serialized.includes("28500"), false, "no purchase price");
-    assert.equal(serialized.includes("PreOrder"), true, "available-on-order maps to PreOrder");
+    assert.equal(serialized.includes("OutOfStock"), true, "undated available-on-order maps to OutOfStock");
   });
 
   it("productMetadata never embeds private supplier fields", () => {

@@ -162,6 +162,7 @@ describe("supplier stock — structured data and merchant feed availability", ()
         inventorySource: "SUPPLIER_STOCK",
         quantity: 0,
         stockAvailability: "IN_STOCK",
+        stockConfirmedAt: NOW, now: NOW,
       }),
       "https://schema.org/InStock"
     );
@@ -171,7 +172,7 @@ describe("supplier stock — structured data and merchant feed availability", ()
         quantity: 0,
         stockAvailability: "AVAILABLE_ON_ORDER",
       }),
-      "https://schema.org/PreOrder"
+      "https://schema.org/OutOfStock"
     );
     assert.equal(
       structuredAvailability({
@@ -187,12 +188,21 @@ describe("supplier stock — structured data and merchant feed availability", ()
     );
   });
 
+  it("requires fresh confirmation for unknown supplier quantities; known counts remain purchasable", () => {
+    const supplier = { inventorySource: "SUPPLIER_STOCK", quantity: 0, stockAvailability: "IN_STOCK" as const, now: NOW };
+    assert.equal(merchantAvailability(supplier), "out_of_stock");
+    assert.equal(merchantAvailability({ ...supplier, stockConfirmedAt: hoursAgo(49) }), "out_of_stock");
+    assert.equal(merchantAvailability({ ...supplier, stockConfirmedAt: hoursAgo(48) }), "in_stock");
+    assert.equal(merchantAvailability({ ...supplier, quantity: 3 }), "in_stock");
+  });
+
   it("produces Google merchant availability values", () => {
     assert.equal(
       merchantAvailability({
         inventorySource: "SUPPLIER_STOCK",
         quantity: 0,
         stockAvailability: "LIMITED_STOCK",
+        stockConfirmedAt: NOW, now: NOW,
       }),
       "in_stock"
     );
@@ -202,7 +212,7 @@ describe("supplier stock — structured data and merchant feed availability", ()
         quantity: 0,
         stockAvailability: "AVAILABLE_ON_ORDER",
       }),
-      "preorder"
+      "out_of_stock"
     );
     assert.equal(merchantAvailability({ inventorySource: "OWN_STOCK", quantity: 0 }), "out_of_stock");
   });

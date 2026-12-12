@@ -134,40 +134,25 @@ export function estimateGrossMargin(
 }
 
 /**
- * Schema.org/Google-merchant availability for structured data and the feed.
- * Supplier listings map from their confirmed `stockAvailability` — never from
- * `quantity`, which is 0 (unknown) for unknown-count supplier stock and would
- * otherwise advertise an honest listing as out of stock.
+ * Search feeds must represent immediately purchasable stock. Supplier counts
+ * can be unknown; a current confirmation is required in that case. On-order
+ * goods have no guaranteed shipping date in our catalogue, so never emit an
+ * undated preorder/backorder. This does not change checkout rules.
  */
-export function structuredAvailability(input: {
+export type SearchAvailabilityInput = {
   inventorySource: InventorySource | string;
   quantity: number;
   stockAvailability?: ListingAvailability | null;
-}): "https://schema.org/InStock" | "https://schema.org/PreOrder" | "https://schema.org/OutOfStock" {
-  if (isSupplierStock(input.inventorySource)) {
-    switch (input.stockAvailability) {
-      case "IN_STOCK":
-      case "LIMITED_STOCK":
-        return "https://schema.org/InStock";
-      case "AVAILABLE_ON_ORDER":
-        return "https://schema.org/PreOrder";
-      default:
-        return "https://schema.org/OutOfStock";
-    }
-  }
-  return input.quantity > 0
-    ? "https://schema.org/InStock"
-    : "https://schema.org/OutOfStock";
+  stockConfirmedAt?: Date | string | null;
+  now?: Date;
+};
+
+export function merchantAvailability(input: SearchAvailabilityInput): "in_stock" | "out_of_stock" {
+  if (!isSupplierStock(input.inventorySource)) return input.quantity > 0 ? "in_stock" : "out_of_stock";
+  if (input.stockAvailability !== "IN_STOCK" && input.stockAvailability !== "LIMITED_STOCK") return "out_of_stock";
+  return requiresStockConfirmation(input) ? "out_of_stock" : "in_stock";
 }
 
-/** Google Merchant Center `g:availability` values (see structuredAvailability). */
-export function merchantAvailability(input: {
-  inventorySource: InventorySource | string;
-  quantity: number;
-  stockAvailability?: ListingAvailability | null;
-}): "in_stock" | "preorder" | "out_of_stock" {
-  const structured = structuredAvailability(input);
-  if (structured === "https://schema.org/InStock") return "in_stock";
-  if (structured === "https://schema.org/PreOrder") return "preorder";
-  return "out_of_stock";
+export function structuredAvailability(input: SearchAvailabilityInput): "https://schema.org/InStock" | "https://schema.org/OutOfStock" {
+  return merchantAvailability(input) === "in_stock" ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
 }

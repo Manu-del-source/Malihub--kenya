@@ -73,7 +73,7 @@ export async function readOnboardingState(
 export async function provisionUserRows(
   session: AuthIdentity,
   context: "sign-up" | "sign-in" | "oauth return"
-): Promise<{ userId: string | null; error: Error | null }> {
+): Promise<{ userId: string | null; error: Error | null; newAccount?: boolean }> {
   try {
     let newAccount = false;
     const userId = await prisma.$transaction((tx) => ensureUserProvisioned(
@@ -82,7 +82,7 @@ export async function provisionUserRows(
       { linkUnmappedByEmail: shouldLinkUnmappedAccountsByEmail(), onNewAccount: () => { newAccount = true; } }
     ));
     if (newAccount) await sendRegistrationPush();
-    return { userId, error: null };
+    return { userId, error: null, ...(newAccount ? { newAccount: true } : {}) };
   } catch (error) {
     // Database/SDK messages may contain credentials or personal data.
     logServerError(`Failed to provision application rows on ${context}`, error);

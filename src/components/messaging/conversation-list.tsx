@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Avatar from "@radix-ui/react-avatar";
@@ -27,6 +27,8 @@ export function ConversationList({
   currentUserId: string;
 }) {
   const [query, setQuery] = useState("");
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   const pathname = usePathname();
 
   const filtered = useMemo(() => {
@@ -94,7 +96,7 @@ export function ConversationList({
                     <p className="truncate text-sm font-medium text-foreground">{other.name}</p>
                     {lastMessage && (
                       <span className="shrink-0 text-[11px] text-muted-foreground">
-                        {timeAgo(lastMessage.createdAt)}
+                        {mounted ? timeAgo(lastMessage.createdAt) : ""}
                       </span>
                     )}
                   </div>

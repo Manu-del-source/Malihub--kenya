@@ -26,6 +26,7 @@ import {
 } from "@/lib/payments/checkout-client";
 import type { PaystackPhase } from "@/hooks/use-paystack-payment";
 import { PaystackPaySection } from "@/components/shell/buyer/paystack-pay-section";
+import { trackShoppingEvent } from "@/lib/ga-shopping";
 import { formatKes } from "@/utils";
 
 /**
@@ -174,6 +175,7 @@ export function CheckoutView({ summary, addresses, initialAddressId, deliveryQuo
       setStage("review");
       return;
     }
+    trackShoppingEvent("begin_checkout", summary.groups.flatMap((group) => group.lines.filter((line) => line.isAvailable).map((line) => ({ item_id: line.productId, price: line.unitPriceCents / 100, quantity: line.quantity }))));
     setOrders(result.data);
     if (result.data.reduce((sum, order) => sum + order.totalCents, 0) !== checkoutTotalCents) {
       setError("The order total changed. Please review the updated amounts below before paying.");

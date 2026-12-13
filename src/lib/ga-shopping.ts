@@ -45,3 +45,17 @@ export function trackVerifiedPurchase(purchase: Purchase): boolean {
     return true;
   } catch { return false; }
 }
+
+/** Count newly provisioned email accounts only, not login or duplicate submissions. */
+export function trackEmailRegistration(): void {
+  if (typeof window === "undefined" || readConsent() !== "all") return;
+  const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag;
+  if (typeof gtag !== "function") return;
+  try {
+    gtag("event", "sign_up", {
+      method: "email",
+      page_location: window.location.origin + window.location.pathname,
+      page_referrer: "",
+    });
+  } catch { /* Registration must not depend on analytics. */ }
+}

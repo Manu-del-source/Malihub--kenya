@@ -43,8 +43,8 @@ export default async function BuyerCartPage() {
   }));
 
   return (
-    <Container className="py-10">
-      <h1 className="mb-1 font-display text-3xl font-medium">Your cart</h1>
+    <Container className="py-5 sm:py-10">
+      <h1 className="mb-1 font-display text-2xl font-medium sm:text-3xl">Your cart</h1>
       <p className="mb-8 text-sm text-muted-foreground">
         {items.length === 0
           ? "Nothing here yet"

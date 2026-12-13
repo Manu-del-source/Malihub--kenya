@@ -660,3 +660,19 @@ html[data-seasonal-mode="christmas"] main :is(h1,h2).font-display::before {
     grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) minmax(0, 7rem);
   }
 }
+
+/* Responsive shared shell: narrow phones, tablets and installed PWA. */
+.messages-workspace { min-height: 28rem; height: calc(100dvh - 13rem); }
+@media (min-width: 768px) { .messages-workspace { height: calc(100dvh - 8rem); } }
+@media (max-width: 767px) {
+  .pwa-dashboard-shell .dashboard-content { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .pwa-dashboard-shell .pwa-dashboard-header > div:first-child { flex-wrap: wrap; }
+  .pwa-dashboard-shell .pwa-dashboard-header form[action="/marketplace"] { order: 3; flex: 0 0 100%; width: 100%; }
+  .pwa-dashboard-shell .pwa-dashboard-header > div:first-child > div:last-child { margin-left: auto; }
+  .pwa-dashboard-shell .pwa-dashboard-bottom-nav li { min-width: 0; }
+  .pwa-dashboard-shell .pwa-dashboard-bottom-nav a > span:last-child { max-width: 100%; }
+  .pwa-dashboard-shell .dashboard-content :is(h1,h2,h3) { overflow-wrap: anywhere; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .messages-workspace { height: auto; min-height: 20rem; }
+}

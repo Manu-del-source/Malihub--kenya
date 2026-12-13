@@ -12,7 +12,7 @@ import {
   type ConsentState,
 } from "@/lib/cookie-consent";
 
-const GA_ID = "G-8XD22ZZD9X";
+const GA_ID = "G-49DPMWPLEB";
 
 /**
  * Apply an analytics opt-out synchronously before React processes the

@@ -78,18 +78,23 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
+function notificationDestination(value) {
+  if (typeof value === "string" && /^\/admin\/support\?ticket=[a-f0-9-]{36}$/i.test(value)) return value;
+  return "/admin/users";
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data?.json() || {}; } catch {}
   event.waitUntil(self.registration.showNotification(
     payload.title || "MaliHub",
-    { body: payload.body || "You have a new notification.", icon: "/pwa-icon-192", badge: "/pwa-icon-192", data: { url: "/admin/users" } }
+    { body: payload.body || "You have a new notification.", icon: "/pwa-icon-192", badge: "/pwa-icon-192", data: { url: notificationDestination(payload.url) } }
   ));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL("/admin/users", self.location.origin).href;
+  const url = new URL(notificationDestination(event.notification.data?.url), self.location.origin).href;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
     const client = clients.find((candidate) => candidate.url === url);
     if (client) return client.focus();

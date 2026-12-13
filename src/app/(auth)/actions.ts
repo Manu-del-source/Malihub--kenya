@@ -99,7 +99,7 @@ function dashboardFor(state: AuthoritativeOnboardingState): string {
 export async function signUpAction(
   input: RegisterInput,
   redirectTo?: string
-): Promise<ApiResult<{ email: string; redirectTo: string }>> {
+): Promise<ApiResult<{ email: string; redirectTo: string; newAccount?: boolean }>> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -148,7 +148,7 @@ export async function signUpAction(
     await sendOnboardingWelcomeEmail(provisioning.userId, "BUYER_WELCOME");
   }
 
-  return { success: true, data: { email, redirectTo: safeInternalRedirect(redirectTo) ?? "/complete-profile" } };
+  return { success: true, data: { email, redirectTo: safeInternalRedirect(redirectTo) ?? "/complete-profile", ...(provisioning.newAccount ? { newAccount: true } : {}) } };
 }
 
 // ─── Sign in ───────────────────────────────────────────────────────────────

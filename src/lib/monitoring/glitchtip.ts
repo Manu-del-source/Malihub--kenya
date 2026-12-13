@@ -38,6 +38,20 @@ function safeFrame(frame: StackFrame): StackFrame | null {
   };
 }
 
+// Only fixed route groups are sent, never a raw URL, query or identifier.
+export function routeGroup(pathname: string): string {
+  if (pathname === "/messages/assistant") return "malibot";
+  if (pathname === "/admin/support") return "admin-support";
+  if (pathname === "/notifications") return "notifications";
+  if (/^\/messages(?:\/|$)/.test(pathname)) return "messages";
+  if (/^\/admin(?:\/|$)/.test(pathname)) return "admin";
+  if (/^\/seller(?:\/|$)/.test(pathname)) return "seller";
+  if (/^\/buyer(?:\/|$)/.test(pathname)) return "buyer";
+  if (/^\/(?:app|marketplace|products|categories)(?:\/|$)/.test(pathname)) return "storefront";
+  if (/^\/(?:login|register|signup|reset-password)(?:\/|$)/.test(pathname)) return "auth";
+  return "other";
+}
+
 export function sanitizeErrorEvent(
   event: ErrorEvent,
   service: "nextjs-browser" | "nextjs-server" | "nextjs-edge",
@@ -51,7 +65,7 @@ export function sanitizeErrorEvent(
     platform: "javascript",
     level: "error",
     environment: "production",
-    tags: { service },
+    tags: { service, ...(service === "nextjs-browser" && typeof window !== "undefined" ? { route_group: routeGroup(window.location.pathname) } : {}) },
     exception: {
       values: values.map((value) => ({
         type: ERROR_TYPES.has(value.type ?? "") ? value.type : "Error",

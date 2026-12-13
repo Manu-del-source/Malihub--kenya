@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { glitchtipEnabled, sanitizeErrorEvent } from "./glitchtip";
+import { glitchtipEnabled, sanitizeErrorEvent, routeGroup } from "./glitchtip";
 
 test("GlitchTip is restricted to the production project host", () => {
   const dsn = "https://abc@app.glitchtip.com/123";
@@ -85,4 +85,16 @@ test("a Vercel build never generates an SDK tunnel route", () => {
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
+});
+
+test("route groups never expose private path segments", () => {
+  assert.equal(routeGroup("/messages/assistant"), "malibot");
+  assert.equal(routeGroup("/admin/support"), "admin-support");
+  assert.equal(routeGroup("/messages/private-id"), "messages");
+  assert.equal(routeGroup("/private@example.com"), "other");
+});
+test("hydration classification does not expose exception arguments", () => {
+  const result = sanitizeErrorEvent({ type: undefined, exception: { values: [{ type: "Error", value: "Minified React error #418; secret customer data" }] } }, "nextjs-browser");
+  assert.equal(result?.exception?.values?.[0]?.value, "React hydration mismatch (#418)");
+  assert.doesNotMatch(JSON.stringify(result), /secret customer data/);
 });

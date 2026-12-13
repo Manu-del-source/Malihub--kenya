@@ -5,6 +5,14 @@ import { logServerError } from "@/lib/safe-log";
 import { validPushEndpoint } from "@/lib/notifications/push-endpoint";
 
 export async function sendRegistrationPush(): Promise<void> {
+  return sendAdminPush({ title: "New MaliHub registration", body: "A new user has joined MaliHub. Open the app to view their account.", url: "/admin/users" });
+}
+
+export async function sendSupportPush(ticketId: string): Promise<void> {
+  return sendAdminPush({ title: "Human support requested", body: "A customer needs your help. Open MaliHub to reply.", url: "/admin/support?ticket=" + ticketId });
+}
+
+async function sendAdminPush(payload: { title: string; body: string; url: string }): Promise<void> {
   const publicKey = process.env.WEB_PUSH_PUBLIC_KEY;
   const privateKey = process.env.WEB_PUSH_PRIVATE_KEY;
   const subject = process.env.WEB_PUSH_SUBJECT;
@@ -18,7 +26,7 @@ export async function sendRegistrationPush(): Promise<void> {
       try {
         await sendNotification(
           { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
-          JSON.stringify({ title: "New MaliHub registration", body: "A new user has joined MaliHub. Open the app to view their account.", url: "/admin/users" }),
+          JSON.stringify(payload),
           { vapidDetails: { subject, publicKey, privateKey }, TTL: 3600, timeout: 5000 },
         );
       } catch (error) {
@@ -32,6 +40,6 @@ export async function sendRegistrationPush(): Promise<void> {
       }
     }));
   } catch (error) {
-    logServerError("[admin-push] Registration delivery failed", error);
+    logServerError("[admin-push] Admin notification delivery failed", error);
   }
 }

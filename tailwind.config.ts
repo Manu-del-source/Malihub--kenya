@@ -21,8 +21,8 @@ const config: Config = {
     container: {
       center: true,
       padding: {
-        DEFAULT: "1rem",
-        sm: "1.5rem",
+        DEFAULT: "0.75rem",
+        sm: "1.25rem",
         lg: "2rem",
         xl: "2.5rem",
       },

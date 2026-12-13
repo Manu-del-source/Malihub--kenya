@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { verifySameOrigin } from "@/lib/csrf";
+import { getCurrentUser, isAdministratorRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -35,6 +36,14 @@ export async function POST(request: NextRequest) {
     if (!sourceLimit.success || !globalLimit.success) return new NextResponse(null, { status: 429 });
   } catch {
     return new NextResponse(null, { status: 503 });
+  }
+  // Discard authenticated staff activity even on public storefront pages.
+  try {
+    const user = (await getCurrentUser())?.user;
+    if (user && isAdministratorRole(user.role)) return new NextResponse(null, { status: 204 });
+  } catch {
+    // Analytics must not prevent shopping; skip when identity cannot be checked.
+    return new NextResponse(null, { status: 204 });
   }
   let body: unknown;
   try {

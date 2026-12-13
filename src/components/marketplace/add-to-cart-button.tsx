@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingCart, Check, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { trackShoppingEvent } from "@/lib/ga-shopping";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -23,6 +24,7 @@ export function AddToCartButton({
   isLoggedIn,
   redirectTo,
   quantity = 1,
+  unitPriceCents,
   intent = "cart",
 }: {
   productId: string;
@@ -37,6 +39,7 @@ export function AddToCartButton({
   isLoggedIn: boolean;
   redirectTo: string;
   quantity?: number;
+  unitPriceCents?: number;
   intent?: "cart" | "checkout";
 }) {
   const router = useRouter();
@@ -85,6 +88,8 @@ export function AddToCartButton({
           toast.error(payload?.error ?? "Could not add to cart. Please try again.");
           return;
         }
+
+        trackShoppingEvent("add_to_cart", [{ item_id: productId, quantity, ...(unitPriceCents !== undefined ? { price: unitPriceCents / 100 } : {}) }]);
 
         if (intent === "checkout") {
           router.push("/checkout");

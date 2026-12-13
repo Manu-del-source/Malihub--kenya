@@ -11,6 +11,7 @@ import {
   type VerifyPaystackStatusResult,
 } from "@/services/payment-verify-service";
 import { isPaystackAccessCode, isPaystackReference, type PaystackClient, type PaystackConfigSource } from "@/lib/payments/paystack";
+import { isPaidOrderStatus } from "@/lib/payments/payment-snapshot";
 import type {
   BuyerPaymentSnapshot,
   BuyerPaymentStatusSnapshot,
@@ -93,8 +94,8 @@ export async function readBuyerPaymentSnapshot(
 ): Promise<BuyerPaymentSnapshot | null> {
   const order = (await db.order.findFirst({
     where: { id: params.orderId, buyerId: params.userId },
-    select: { id: true, orderNumber: true, status: true, totalCents: true },
-  })) as { id: string; orderNumber: string; status: string; totalCents: number } | null;
+    select: { id: true, orderNumber: true, status: true, totalCents: true, deliveryFeeCents: true, items: { select: { productId: true, quantity: true, unitPriceCents: true } } },
+  })) as { id: string; orderNumber: string; status: string; totalCents: number; deliveryFeeCents: number; items?: { productId: string; quantity: number; unitPriceCents: number }[] } | null;
 
   if (!order) return null;
 
@@ -115,7 +116,13 @@ export async function readBuyerPaymentSnapshot(
     isPaystackReference(latest.customerReference);
   const remaining = Math.max(0, MAX_PAYMENT_ATTEMPTS_PER_ORDER - attempts.length);
 
+  const purchase = latest?.provider === "PAYSTACK" && latest.status === "SUCCESS" && latest.paidAt &&
+    latest.amountCents === order.totalCents && isPaidOrderStatus(order.status as OrderStatus) && order.items?.length
+    ? { transactionId: order.id, shipping: order.deliveryFeeCents / 100, items: order.items.map((item) => ({ item_id: item.productId, price: item.unitPriceCents / 100, quantity: item.quantity })) }
+    : undefined;
+
   return {
+    ...(purchase ? { purchase } : {}),
     order: {
       id: order.id,
       orderNumber: order.orderNumber,

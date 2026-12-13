@@ -40,6 +40,8 @@ export type BuyerPaymentSnapshot = {
     status: OrderStatus;
     totalCents: number;
   };
+  /** Server-confirmed purchase details; never populated for unpaid orders. */
+  purchase?: { transactionId: string; items: { item_id: string; price: number; quantity: number }[]; shipping: number };
   /** The buyer's latest payment attempt for this order, or null. */
   payment: BuyerPaymentAttempt | null;
   attempts: {

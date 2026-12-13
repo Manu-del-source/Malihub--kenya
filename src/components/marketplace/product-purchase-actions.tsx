@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { trackShoppingEvent } from "@/lib/ga-shopping";
 import { Minus, Plus } from "lucide-react";
 import { AddToCartButton } from "@/components/marketplace/add-to-cart-button";
 import { getUnitPriceCents, type ProductPriceTierInput } from "@/lib/pricing/product-price-tiers";
@@ -49,6 +50,18 @@ export function ProductPurchaseActions({
       ? `${stock} available`
       : "Out of stock";
   const selectedUnitPrice = getUnitPriceCents(basePriceCents, priceTiers, quantity);
+
+  const trackedProduct = useRef<string | null>(null);
+  useEffect(() => {
+    const track = () => {
+      if (trackedProduct.current === productId) return;
+      if (trackShoppingEvent("view_item", [{ item_id: productId, price: basePriceCents / 100, quantity: 1 }])) trackedProduct.current = productId;
+    };
+    track();
+    // Consent may be granted after the page mounts; the tag loads asynchronously.
+    const retry = window.setInterval(track, 1000);
+    return () => window.clearInterval(retry);
+  }, [productId, basePriceCents]);
 
   function decrease() {
     setQuantity((current) => Math.max(1, current - 1));
@@ -108,6 +121,7 @@ export function ProductPurchaseActions({
               isLoggedIn={isLoggedIn}
               redirectTo={redirectTo}
               quantity={quantity}
+              unitPriceCents={selectedUnitPrice}
             />
           </div>
           <div className="min-w-0 flex-1">{chatAction}</div>
@@ -131,6 +145,7 @@ export function ProductPurchaseActions({
                 isLoggedIn={isLoggedIn}
                 redirectTo={redirectTo}
                 quantity={quantity}
+              unitPriceCents={selectedUnitPrice}
                 intent="checkout"
               />
             </div>

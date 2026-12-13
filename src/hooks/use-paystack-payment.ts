@@ -1,5 +1,6 @@
 "use client";
 
+import { trackVerifiedPurchase } from "@/lib/ga-shopping";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchPaymentStatus,
@@ -101,6 +102,7 @@ export function usePaystackPayment({
   const applySnapshot = useCallback(
     (next: BuyerPaymentStatusSnapshot): boolean => {
       if (!mountedRef.current) return true;
+      if (next.purchase && next.order.id === order.id) trackVerifiedPurchase(next.purchase);
       setSnapshot(next);
       onSnapshot?.(next);
 
@@ -132,7 +134,7 @@ export function usePaystackPayment({
       }
       return false;
     },
-    [setPhaseBoth, onSnapshot]
+    [setPhaseBoth, onSnapshot, order.id]
   );
 
   /**

@@ -88,7 +88,7 @@ export function NotificationBell({ isSignedIn }: { isSignedIn: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.15 }}
-            className="glass absolute right-0 top-full z-30 mt-2 w-80 rounded-xl p-2"
+            className="glass fixed inset-x-3 top-20 z-50 rounded-xl p-2 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80"
           >
             <div className="flex items-center justify-between px-2 py-1.5">
               <p className="text-sm font-medium text-foreground">Notifications</p>
@@ -103,7 +103,7 @@ export function NotificationBell({ isSignedIn }: { isSignedIn: boolean }) {
             {!data || data.notifications.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">You&rsquo;re all caught up.</p>
             ) : (
-              <div className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
+              <div className="flex max-h-[min(60dvh,24rem)] flex-col gap-0.5 overflow-y-auto">
                 {data.notifications.map((n) => (
                   <NotificationRow key={n.id} notification={n} />
                 ))}

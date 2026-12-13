@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
 import { registerSchema, type RegisterInput } from "@/lib/validations/auth";
+import { trackEmailRegistration } from "@/lib/ga-shopping";
 import { signUpAction } from "@/app/(auth)/actions";
 import { FormField } from "@/components/auth/form-field";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ export function RegisterForm() {
       toast.error(result.error);
       return;
     }
+    if (result.data.newAccount) trackEmailRegistration();
     router.push(`/verify-email?email=${encodeURIComponent(result.data.email)}&redirectTo=${encodeURIComponent(result.data.redirectTo)}`);
   }
 

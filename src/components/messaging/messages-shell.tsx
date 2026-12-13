@@ -21,10 +21,10 @@ export function MessagesShell({
   const isThreadOpen = pathname !== "/messages";
 
   return (
-    <div className="flex h-[calc(100svh-129px)] lg:h-[calc(100svh-65px)] overflow-hidden">
+    <div className="messages-workspace flex min-w-0 overflow-hidden">
       <div
         className={cn(
-          "w-full shrink-0 overflow-y-auto border-r border-border lg:block lg:w-80",
+          "w-full min-w-0 shrink-0 overflow-y-auto border-border lg:block lg:w-72 lg:border-r xl:w-80",
           isThreadOpen ? "hidden" : "block"
         )}
       >
@@ -33,7 +33,7 @@ export function MessagesShell({
           <ConversationList chats={chats} currentUserId={currentUserId} />
         </div>
       </div>
-      <div className={cn("flex-1", !isThreadOpen && "hidden lg:block")}>{children}</div>
+      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto", !isThreadOpen && "hidden lg:block")}>{children}</div>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bot, Send } from "lucide-react";
-import { supportWhatsAppUrl } from "@/lib/support";
+import { HumanSupport } from "@/components/messaging/human-support";
 
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: string[] };
 
@@ -21,7 +21,8 @@ const GREETING: Message = {
   content: "Hello! I'm MaliBot, MaliHub's support assistant. Ask me about orders, payments, delivery, selling, listings or your account. I’ll guide you to the right place.",
 };
 
-export function MaliBot() {
+export function MaliBot({ initialHuman = false }: { initialHuman?: boolean }) {
+  const [human, setHuman] = useState(initialHuman);
   const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,6 +40,11 @@ export function MaliBot() {
   async function sendMessage(value: string) {
     const content = value.trim();
     if (!content || busy) return;
+
+    if (/\b(human support|human agent|real person|speak to (a |an )?(human|person|agent)|talk to (a |an )?(human|person|agent))\b/i.test(content)) {
+      setHuman(true);
+      return;
+    }
 
     const userMessage: Message = { id: crypto.randomUUID(), role: "user", content };
     const next = [...messages, userMessage];
@@ -89,16 +95,14 @@ export function MaliBot() {
           <p className="text-sm font-semibold">MaliBot AI Support</p>
           <p className="text-xs text-muted-foreground">MaliHub Kenya · {busy ? "Replying…" : "MaliHub support"}</p>
         </div>
-        <a
-          href={supportWhatsAppUrl("Hello MaliHub support, I need help.")}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button type="button" onClick={() => setHuman(!human)}
           className="text-xs font-medium text-primary-300 hover:underline"
         >
-          Human support
-        </a>
+          {human ? "Back to MaliBot" : "Human support"}
+        </button>
       </header>
 
+      {human ? <HumanSupport /> : <>
       <p className="px-4 py-2 text-xs text-muted-foreground">General questions may be processed by Google Gemini. Order lookups stay on MaliHub. Never enter passwords, PINs, payment details or private contact information.</p>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
         {messages.map((message) => (
@@ -165,6 +169,7 @@ export function MaliBot() {
           Don’t share passwords, M-Pesa PINs, OTPs or card details. MaliBot can check your own order and shipment status when you provide the order number. It cannot change orders or approve refunds.
         </p>
       </div>
+      </>}
     </div>
   );
 }

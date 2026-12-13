@@ -1,5 +1,14 @@
 {
   "crons": [
-    { "path": "/api/maintenance/reconcile", "schedule": "15 2 * * *" }
-  ]
+    {
+      "path": "/api/maintenance/reconcile",
+      "schedule": "15 2 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  }
 }

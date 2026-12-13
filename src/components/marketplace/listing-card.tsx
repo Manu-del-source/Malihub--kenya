@@ -69,9 +69,9 @@ export function ListingCard({
         </span>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-2 p-3 sm:p-3.5">
+      <div className="flex min-w-0 flex-col gap-2 p-2 sm:p-3.5">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <p className="min-w-0 font-mono text-base font-bold tracking-tight tabular-nums text-foreground sm:text-lg">
+          <p className="min-w-0 font-mono text-sm font-bold [overflow-wrap:anywhere] tracking-tight tabular-nums text-foreground sm:text-lg">
             {formatKes(listing.priceCents)}
           </p>
           {listing.isNegotiable && (
@@ -85,7 +85,7 @@ export function ListingCard({
           href={productDetailPath(listing.slug)}
           className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <h3 className="line-clamp-2 min-h-10 break-words text-xs font-medium leading-5 text-foreground sm:text-sm">
+          <h3 className="line-clamp-2 min-h-10 break-words [overflow-wrap:anywhere] text-xs font-medium leading-5 text-foreground sm:text-sm">
             {listing.title}
           </h3>
         </Link>

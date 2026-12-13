@@ -89,7 +89,7 @@ export async function MarketplaceBrowser({
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
               MaliHub Marketplace
             </div>
-            <h1 className="max-w-2xl font-display text-base font-semibold tracking-tight text-foreground sm:text-xl">
+            <h1 className="max-w-2xl break-words [overflow-wrap:anywhere] font-display text-base font-semibold tracking-tight text-foreground sm:text-xl">
               {heading ?? (flatParams.q ? `Results for “${flatParams.q}”` : "Find your next great deal")}
             </h1>
             <p className="mt-1 hidden max-w-xl text-sm leading-5 text-muted-foreground sm:block">
@@ -153,7 +153,7 @@ export async function MarketplaceBrowser({
         </div>
       </nav>}
 
-      <div className="mb-2 mt-2 flex items-end justify-between gap-3 border-b border-foreground/10 pb-2 sm:mb-4 sm:pb-3">
+      <div className="mb-2 mt-2 flex flex-wrap items-end justify-between gap-3 border-b border-foreground/10 pb-2 sm:mb-4 sm:pb-3">
         <div className="min-w-0">
           <h2 id={compact ? "latest-listings-heading" : undefined} className="font-display text-lg font-semibold tracking-tight sm:text-2xl">
             {(compact ? heading : undefined) ?? (flatParams.q ? "Search results" : activeCategory ? categoryOptions.find((option) => option.slug === activeCategory)?.name ?? "Explore this category" : "Browse all listings")}

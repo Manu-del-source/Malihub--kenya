@@ -161,13 +161,13 @@ export default async function SellerDashboardPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
             {STAT_CARDS.map(({ key, label, icon: Icon }) => (
-              <div key={key} className="rounded-2xl border border-border bg-card p-5">
+              <div key={key} className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
                   <Icon className="h-4 w-4" aria-hidden />
                 </div>
-                <p className="mt-3 font-mono text-2xl font-medium tabular-nums">{stats[key].toLocaleString()}</p>
+                <p className="mt-3 font-mono text-xl font-medium tabular-nums [overflow-wrap:anywhere] sm:text-2xl">{stats[key].toLocaleString()}</p>
                 <p className="text-xs text-muted-foreground">{label}</p>
               </div>
             ))}

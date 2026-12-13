@@ -93,6 +93,7 @@ export function MessageBubble({
                 {message.editedAt && <span>edited</span>}
                 <span>
                   {new Date(message.createdAt).toLocaleTimeString("en-KE", {
+                    timeZone: "Africa/Nairobi",
                     hour: "2-digit",
                     minute: "2-digit",
                   })}

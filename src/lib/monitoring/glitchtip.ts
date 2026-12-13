@@ -55,7 +55,9 @@ export function sanitizeErrorEvent(
     exception: {
       values: values.map((value) => ({
         type: ERROR_TYPES.has(value.type ?? "") ? value.type : "Error",
-        value: "[exception details removed]",
+        value: /^Minified React error #418(?:;|\s|$)/.test(value.value ?? "")
+          ? "React hydration mismatch (#418)"
+          : "[exception details removed]",
         stacktrace: {
           frames: (value.stacktrace?.frames ?? [])
             .map(safeFrame)

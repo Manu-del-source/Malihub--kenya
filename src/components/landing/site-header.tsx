@@ -117,7 +117,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="px-4 pt-2 xl:hidden"
           >
-            <div className="site-header-surface mx-auto flex max-w-7xl flex-col gap-1 rounded-2xl p-3">
+            <div className="site-header-surface mx-auto flex max-h-[calc(100dvh-6rem)] max-w-7xl flex-col overflow-y-auto gap-1 rounded-2xl p-3">
               <div className="glass-sm rounded-xl">
                 <button type="button" onClick={() => setMobileCategoriesOpen((value) => !value)} aria-expanded={mobileCategoriesOpen} aria-controls="mobile-category-list" className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-primary/10">
                   Shop by category
@@ -143,7 +143,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
                   {link.label}
                 </Link>
               ))}
-              <div className="mt-1 flex gap-2 border-t border-border pt-3">
+              <div className="mt-1 flex flex-wrap gap-2 border-t border-border pt-3">
                 {user ? (
                   <>
                     <Button variant="secondary" size="sm" asChild className="flex-1">

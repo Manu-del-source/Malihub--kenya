@@ -51,7 +51,7 @@ export function AdminSectionNav() {
   return (
     <nav
       aria-label="Admin sections"
-      className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+      className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
     >
       {ADMIN_SECTIONS.map(({ label, href, icon: Icon }) => {
         const active =
@@ -62,14 +62,14 @@ export function AdminSectionNav() {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors",
+              "flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-xs sm:px-3 sm:text-sm transition-colors",
               active
                 ? "border-primary/40 bg-primary/10 text-foreground"
                 : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
             )}
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden />
-            {label}
+            <span className="min-w-0 break-words">{label}</span>
           </Link>
         );
       })}

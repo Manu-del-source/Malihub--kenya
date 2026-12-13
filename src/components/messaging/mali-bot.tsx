@@ -83,12 +83,12 @@ export function MaliBot({ initialHuman = false }: { initialHuman?: boolean }) {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-border px-3 py-3">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-3">
         <Link href="/messages" aria-label="Back" className="rounded-full p-1.5 hover:bg-muted lg:hidden">
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-500 text-white">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-500 text-white">
           <Bot className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -104,10 +104,10 @@ export function MaliBot({ initialHuman = false }: { initialHuman?: boolean }) {
 
       {human ? <HumanSupport /> : <>
       <p className="px-4 py-2 text-xs text-muted-foreground">General questions may be processed by Google Gemini. Order lookups stay on MaliHub. Never enter passwords, PINs, payment details or private contact information.</p>
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
         {messages.map((message) => (
           <div key={message.id} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
-            <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-5 ${
+            <div className={`min-w-0 max-w-[88%] break-words [overflow-wrap:anywhere] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-5 ${
               message.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
             }`}>
               {message.content}
@@ -132,7 +132,7 @@ export function MaliBot({ initialHuman = false }: { initialHuman?: boolean }) {
         <div ref={endRef} />
       </div>
 
-      <div className="border-t border-border px-3 pt-2">
+      <div className="shrink-0 border-t border-border px-3 pt-2">
         <div className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
           {SUGGESTIONS.map((suggestion) => (
             <button
@@ -154,13 +154,13 @@ export function MaliBot({ initialHuman = false }: { initialHuman?: boolean }) {
             disabled={busy}
             placeholder="Ask MaliBot a question…"
             aria-label="Message MaliBot"
-            className="h-10 min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            className="h-11 min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           />
           <button
             type="submit"
             aria-label="Send message"
             disabled={busy || !input.trim()}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
           </button>

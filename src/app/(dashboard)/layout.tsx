@@ -32,8 +32,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   });
 
   return (
-    <div className="pwa-dashboard-shell min-h-svh bg-background/80 text-foreground">
-      <header className="pwa-dashboard-header site-header-surface relative z-50 border-b border-border/70">
+    <div className="pwa-dashboard-shell flex min-h-dvh min-w-0 flex-col bg-background/80 text-foreground">
+      <header className="pwa-dashboard-header shrink-0 site-header-surface relative z-50 border-b border-border/70">
         <Container className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:flex-nowrap md:gap-5 md:py-4">
           <Link href="/app" className="flex shrink-0 items-center gap-2.5" aria-label="MaliHub home">
             <span aria-hidden className="brand-mark flex h-10 w-10 items-center justify-center rounded-xl text-lg font-extrabold text-primary-foreground">M</span>
@@ -106,7 +106,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
       </header>
 
-      <main className="pb-20 md:pb-0">{children}</main>
+      <main className="dashboard-content min-w-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
       <MobileBottomNav cartCount={cartCount} sellerEnabled={Boolean(seller)} />
     </div>
   );

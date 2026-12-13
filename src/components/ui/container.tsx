@@ -9,5 +9,5 @@ export function Container({
   children: React.ReactNode;
   as?: React.ElementType;
 }) {
-  return <Tag className={cn("container", className)}>{children}</Tag>;
+  return <Tag className={cn("container min-w-0", className)}>{children}</Tag>;
 }

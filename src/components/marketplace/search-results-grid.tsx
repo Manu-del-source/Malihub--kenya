@@ -69,11 +69,11 @@ export function SearchResultsGrid({
           <FeaturedProductCarousel products={items.slice(0, 8)} />
         </div>
       )}
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-base font-semibold tracking-tight sm:text-lg">More products to explore</h3>
         <span className="text-xs text-muted-foreground">Browse the latest listings</span>
       </div>
-      <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 2xl:grid-cols-5">
+      <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 2xl:grid-cols-5">
         {items.map((listing, i) => (
           <ListingCard key={listing.id} listing={listing} priority={i < 2} />
         ))}

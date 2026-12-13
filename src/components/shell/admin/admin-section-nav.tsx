@@ -15,6 +15,7 @@ import {
   BarChart3,
   Activity,
   Sparkles,
+  Headset,
 } from "lucide-react";
 import { cn } from "@/utils";
 
@@ -40,6 +41,7 @@ const ADMIN_SECTIONS = [
   { label: "Private sourcing", href: "/admin/private-sourcing", icon: Store },
   { label: "Supplier enquiries", href: "/admin/supplier-enquiries", icon: Handshake },
   { label: "Categories", href: "/admin/categories", icon: FolderTree },
+  { label: "Support", href: "/admin/support", icon: Headset },
   { label: "Audit", href: "/admin/audit", icon: ScrollText },
 ];
 

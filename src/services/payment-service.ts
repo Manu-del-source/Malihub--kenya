@@ -7,6 +7,7 @@ import {
   CLAIMABLE_PAYMENT_STATUSES,
 } from "@/lib/payment-state-machine";
 import { logAuditEvent } from "@/services/audit-service";
+import { flushAdminTelegramAlerts } from "@/services/admin-telegram-service";
 import { notifyUser } from "@/services/notification-service";
 import { ensureSupplierFulfilmentsForPaidOrder } from "@/services/dropshipping-fulfilment-service";
 import { markOrderPaid, OrderTransitionError } from "@/services/order-transition-service";
@@ -494,6 +495,7 @@ export async function settleSuccessfulPayment(
   }
 
   await Promise.all(breadcrumbs);
+  if (options.claimedNow) await flushAdminTelegramAlerts();
   return { ...orderOutcome, successAudited };
 }
 

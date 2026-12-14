@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { withAddressRls } from "@/lib/address-rls";
 import { verifySameOrigin } from "@/lib/csrf";
 import { formatRetryAfter, rateLimit } from "@/lib/rate-limit";
+import { flushAdminTelegramAlerts } from "@/services/admin-telegram-service";
 import { checkoutCart, listBuyerOrders, OrderError } from "@/services/order-service";
 
 /**
@@ -98,6 +99,7 @@ export async function POST(request: NextRequest) {
       county: savedAddress.county,
       address,
     });
+    await flushAdminTelegramAlerts({ limit: Math.min(result.orders.length, 3), deadline: Date.now() + 9500 });
     return NextResponse.json(
       {
         success: true,

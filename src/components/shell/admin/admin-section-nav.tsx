@@ -16,6 +16,7 @@ import {
   Activity,
   Sparkles,
   Headset,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/utils";
 
@@ -42,6 +43,7 @@ const ADMIN_SECTIONS = [
   { label: "Supplier enquiries", href: "/admin/supplier-enquiries", icon: Handshake },
   { label: "Categories", href: "/admin/categories", icon: FolderTree },
   { label: "Support", href: "/admin/support", icon: Headset },
+  { label: "Alerts", href: "/admin/alerts", icon: Bell },
   { label: "Audit", href: "/admin/audit", icon: ScrollText },
 ];
 

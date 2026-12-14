@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { flushAdminTelegramAlerts } from "@/services/admin-telegram-service";
 import { prisma } from "@/lib/prisma";
 import { verifyPaystackPaymentStatus } from "@/services/payment-verify-service";
 
@@ -48,5 +49,6 @@ export async function GET(request: NextRequest) {
       expiredAnalytics = (await prisma.siteAnalyticsEvent.deleteMany({ where: { id: { in: expired.map(event => event.id) }, createdAt: { lt: cutoff } } })).count;
     }
   }
-  return NextResponse.json({ checked, errors, remaining: pending.length - checked, expiredAnalytics });
+  const telegram = await flushAdminTelegramAlerts({ limit: 10, deadline: Math.min(deadline, Date.now() + 15_000) });
+  return NextResponse.json({ checked, errors, remaining: pending.length - checked, expiredAnalytics, telegram });
 }

@@ -1,15 +1,16 @@
 import "server-only";
+import { flushAdminTelegramAlerts } from "@/services/admin-telegram-service";
 import { sendNotification } from "web-push";
 import { prisma } from "@/lib/prisma";
 import { logServerError } from "@/lib/safe-log";
 import { validPushEndpoint } from "@/lib/notifications/push-endpoint";
 
 export async function sendRegistrationPush(): Promise<void> {
-  return sendAdminPush({ title: "New MaliHub registration", body: "A new user has joined MaliHub. Open the app to view their account.", url: "/admin/users" });
+  await Promise.all([sendAdminPush({ title: "New MaliHub registration", body: "A new user has joined MaliHub. Open the app to view their account.", url: "/admin/users" }), flushAdminTelegramAlerts()]);
 }
 
 export async function sendSupportPush(ticketId: string): Promise<void> {
-  return sendAdminPush({ title: "Human support requested", body: "A customer needs your help. Open MaliHub to reply.", url: "/admin/support?ticket=" + ticketId });
+  await Promise.all([sendAdminPush({ title: "Human support requested", body: "A customer needs your help. Open MaliHub to reply.", url: "/admin/support?ticket=" + ticketId }), flushAdminTelegramAlerts()]);
 }
 
 async function sendAdminPush(payload: { title: string; body: string; url: string }): Promise<void> {

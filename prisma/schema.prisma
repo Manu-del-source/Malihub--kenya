@@ -2156,3 +2156,23 @@ model AdminPushSubscription {
   @@index([userId])
   @@map("admin_push_subscriptions")
 }
+
+/// Transactional admin-only Telegram outbox. Its triggers are installed by
+/// the admin_telegram_alerts migration; no customer PII or bot secrets live here.
+model AdminTelegramAlert {
+  id          String    @id
+  kind        String
+  targetId    String    @map("target_id") @db.Uuid
+  orderNumber String?   @map("order_number")
+  amountCents Int?      @map("amount_cents")
+  currency    String?
+  status      String    @default("PENDING")
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
+
+  @@index([status, availableAt])
+  @@map("admin_telegram_alerts")
+}

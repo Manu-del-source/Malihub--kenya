@@ -43,7 +43,7 @@ export default async function BuyerAppPage({ searchParams }: BuyerAppPageProps) 
       <Container className="py-4 sm:py-8">
         <MarketplaceBrowser
           rawParams={rawParams}
-          heading="Find your next great deal"
+          heading="Shop MaliHub"
         />
       </Container>
     </main>

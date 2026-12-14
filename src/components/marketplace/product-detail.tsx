@@ -71,20 +71,13 @@ export async function ProductDetail({
         ? "Available on order — shipping date not confirmed"
         : availabilityLabel(product.stockAvailability)
     : null;
-  const availableDetails = [
-    product.brand ? ["Brand", product.brand] : null,
-    product.size ? ["Size", product.size] : null,
-    product.availableSizes ? ["Available sizes", product.availableSizes] : null,
-    product.packSize ? ["Pack size", product.packSize] : null,
-    product.condition ? ["Condition", CONDITION_LABEL[product.condition] ?? product.condition] : null,
-    product.county ? ["Location", product.subCounty ? `${product.subCounty}, ${product.county}` : product.county] : null,
-  ].filter((item): item is string[] => item !== null);
 
   return (
     <>
       {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />}
       <ViewTracker productId={product.id} />
-      <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
+      <main className="mx-auto w-full max-w-6xl px-3 pb-[calc(env(safe-area-inset-bottom)+8rem)] pt-3 sm:px-6 sm:pt-5 lg:pb-12">
+      <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
         <Link href="/marketplace" className="transition-colors hover:text-primary">Marketplace</Link>
         <span aria-hidden>/</span>
         <Link href={`/categories/${product.category.slug}`} className="transition-colors hover:text-primary">{product.category.name}</Link>
@@ -92,34 +85,29 @@ export async function ProductDetail({
         <span className="max-w-[min(55vw,24rem)] truncate font-medium text-foreground" aria-current="page">{product.title}</span>
       </nav>
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5 pb-24 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-7 lg:pb-0">
-        <section className="min-w-0 rounded-2xl border border-border/80 bg-card p-2.5 shadow-sm sm:p-4">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-6">
+        <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
           <ListingGallery images={product.images.map(({ url }) => ({ url }))} title={product.title} />
         </section>
 
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-24">
-          <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+        <div className="min-w-0 space-y-3">
+          <section className="rounded-lg border border-border bg-card p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                {isSold && <Badge variant="primary">Sold</Badge>}
-                <Badge>{CONDITION_LABEL[product.condition] ?? product.condition}</Badge>
-                {supplierStock && supplierAvailabilityLabel && !isSold && (
-                  <Badge>{supplierAvailabilityLabel}</Badge>
-                )}
-                {!supplierStock && product.quantity > 1 && !isSold && (
-                  <Badge>{product.quantity} available</Badge>
-                )}
+              <div className="min-w-0">
+                <p className="mb-1 text-xs text-muted-foreground">{product.category.name}</p>
+                <h1 className="break-words text-xl font-semibold leading-snug tracking-tight text-foreground [overflow-wrap:anywhere] sm:text-2xl lg:text-3xl">
+                  {product.title}
+                </h1>
               </div>
-              <FavoriteButton productId={product.id} initialFavorited={isFavorited} size="lg" />
+              <FavoriteButton productId={product.id} initialFavorited={isFavorited} className="shrink-0" />
             </div>
-
-            <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{product.category.name}</p>
-            <h1 className="mt-1 break-words font-display text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-2xl">
-              {product.title}
-            </h1>
             <div className="mt-3 flex flex-wrap items-baseline gap-2">
-              <p className="font-mono text-2xl font-bold tracking-tight tabular-nums text-primary sm:text-3xl">{formatKes(product.priceCents)}</p>
-              {product.isNegotiable && <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">Negotiable</span>}
+              <p className="break-words text-3xl font-bold tracking-tight tabular-nums text-primary [overflow-wrap:anywhere] sm:text-4xl">{formatKes(product.priceCents)}</p>
+              {product.isNegotiable && <span className="text-xs font-medium text-muted-foreground">Negotiable</span>}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {isSold && <Badge variant="primary">Sold</Badge>}
+              <Badge>{CONDITION_LABEL[product.condition] ?? product.condition}</Badge>
             </div>
 
             {product.priceTiers.length > 0 && (
@@ -134,7 +122,7 @@ export async function ProductDetail({
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-y border-border py-3 text-xs text-muted-foreground sm:text-sm">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-y border-border py-3 text-xs text-muted-foreground sm:text-sm">
               <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-primary" aria-hidden />{product.subCounty ? `${product.subCounty}, ` : ""}{product.county}</span>
               <span className="inline-flex items-center gap-1.5">
                 <Package className="h-4 w-4 text-primary" aria-hidden />
@@ -145,14 +133,6 @@ export async function ProductDetail({
                     : `${product.quantity} available`}
               </span>
             </div>
-
-            {availableDetails.length > 0 && (
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:text-sm">
-                {availableDetails.map(([label, value]) => (
-                  <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="truncate font-medium text-foreground">{value}</dd></div>
-                ))}
-              </dl>
-            )}
 
             <div className="mt-4">
               {!isOwnListing ? (
@@ -171,7 +151,6 @@ export async function ProductDetail({
                   }
                   isLoggedIn={!!user}
                   redirectTo={canonicalPath}
-                  title={product.title}
                   basePriceCents={product.priceCents}
                   priceTiers={product.priceTiers}
                   chatAction={<StartChatButton sellerId={product.ownerId} productId={product.id} isLoggedIn={!!user} redirectTo={canonicalPath} />}
@@ -185,22 +164,22 @@ export async function ProductDetail({
 
           <SellerInfoCard seller={product.seller} contactPreference={product.contactPreference} whatsapp={sellerProfile?.whatsapp} isOwnListing={isOwnListing} />
 
-          <div className="rounded-xl border border-border bg-muted/30 px-4 py-3">
+          <div className="rounded-lg border border-border bg-card px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" aria-hidden />Pay through MaliHub checkout</div>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">Available payment methods are shown at checkout. Payment status is verified with the payment provider. Where a county delivery rate is available, it is shown at checkout; otherwise delivery is arranged separately with the seller. Returns and refunds follow MaliHub&apos;s published terms; MaliHub does not provide escrow.</p>
           </div>
         </div>
       </div>
 
-      <section className="mt-5 space-y-2">
-        <details className="group rounded-xl border border-border bg-card px-4 py-3" open>
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
+      <section className="mt-4 space-y-2">
+        <details className="group rounded-lg border border-border bg-card px-4 py-3" open>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold">
             About this product <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <p className="whitespace-pre-line pt-3 text-sm leading-6 text-muted-foreground">{product.description}</p>
         </details>
-        <details className="group rounded-xl border border-border bg-card px-4 py-3">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
+        <details className="group rounded-lg border border-border bg-card px-4 py-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold">
             Specifications <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <dl className="mt-3 divide-y divide-border text-sm">
@@ -220,8 +199,7 @@ export async function ProductDetail({
       </section>
 
       <SimilarListings listings={similar} />
-
-
+      </main>
     </>
   );
 }

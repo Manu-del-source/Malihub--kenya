@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingCart, Check, Zap } from "lucide-react";
@@ -26,6 +26,9 @@ export function AddToCartButton({
   quantity = 1,
   unitPriceCents,
   intent = "cart",
+  disabled = false,
+  acquirePurchase,
+  releasePurchase,
 }: {
   productId: string;
   status: string;
@@ -41,6 +44,9 @@ export function AddToCartButton({
   quantity?: number;
   unitPriceCents?: number;
   intent?: "cart" | "checkout";
+  disabled?: boolean;
+  acquirePurchase?: () => boolean;
+  releasePurchase?: () => void;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -50,26 +56,26 @@ export function AddToCartButton({
   const soldOut =
     !isActive || (purchasable !== undefined ? !purchasable : stock < 1);
 
+  const variant = intent === "checkout" ? "primary" : "outline";
+  const buttonClass = "h-11 w-full rounded-lg px-2 text-xs sm:text-sm";
+
+  if (soldOut) {
+    return <Button className={buttonClass} variant={variant} disabled>{status === "SOLD" ? "Sold out" : "Unavailable"}</Button>;
+  }
+
   if (!isLoggedIn) {
     return (
-      <Button asChild className="w-full" size="lg">
+      <Button asChild className={buttonClass} variant={variant}>
         <Link href={`/login?redirectTo=${encodeURIComponent(redirectTo)}`}>
           <ShoppingCart className="h-4 w-4" aria-hidden />
-          {intent === "checkout" ? "Sign in to buy" : "Sign in to add to cart"}
+          {intent === "checkout" ? "Buy now" : "Add to cart"}
         </Link>
       </Button>
     );
   }
 
-  if (soldOut) {
-    return (
-      <Button className="w-full" size="lg" disabled>
-        {status === "SOLD" ? "Sold out" : "Unavailable"}
-      </Button>
-    );
-  }
-
   function handleAdd() {
+    if (disabled || (acquirePurchase && !acquirePurchase())) return;
     startTransition(async () => {
       try {
         const response = await fetch("/api/cart", {
@@ -101,12 +107,14 @@ export function AddToCartButton({
         setTimeout(() => setAdded(false), 2000);
       } catch {
         toast.error("Could not add to cart. Please try again.");
+      } finally {
+        releasePurchase?.();
       }
     });
   }
 
   return (
-    <Button className="w-full" size="lg" onClick={handleAdd} disabled={isPending} data-analytics-event="add_to_cart">
+    <Button className={buttonClass} variant={variant} onClick={handleAdd} disabled={isPending || disabled} data-analytics-event="add_to_cart">
       {added ? (
         <>
           <Check className="h-4 w-4" aria-hidden />

@@ -34,7 +34,7 @@ export default async function MarketplacePage({ searchParams }: MarketplacePageP
 
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <Container className="py-6 sm:py-10">
+      <Container className="py-3 sm:py-6">
         <MarketplaceBrowser rawParams={rawParams} categoryLanding />
       </Container>
     </main>

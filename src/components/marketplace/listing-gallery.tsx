@@ -26,8 +26,8 @@ export function ListingGallery({
 
   return (
     <>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
-        <div className="group relative aspect-square max-h-[min(78vw,600px)] overflow-hidden rounded-xl bg-muted/30 sm:aspect-[5/4] sm:max-h-[520px]">
+      <div className="mx-auto flex w-full flex-col">
+        <div className="group relative aspect-square max-h-[560px] overflow-hidden bg-white">
           {images[active] ? (
             <Image
               src={images[active].url}
@@ -35,10 +35,10 @@ export function ListingGallery({
               fill
               sizes="(min-width: 1024px) 56vw, 100vw"
               priority
-              className="pointer-events-none object-contain p-3 sm:p-6"
+              className="pointer-events-none object-contain p-2 sm:p-4"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No product image available</div>
+            <div className="flex h-full items-center justify-center bg-muted text-sm text-muted-foreground">No product image available</div>
           )}
 
           {images[active] && (
@@ -66,7 +66,7 @@ export function ListingGallery({
         </div>
 
         {hasMultiple && (
-          <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Product photos">
+          <div className="flex gap-2 overflow-x-auto border-t border-border p-2 sm:p-3" aria-label="Product photos">
             {images.map((img, i) => (
               <button
                 key={img.url}
@@ -74,14 +74,13 @@ export function ListingGallery({
                 onClick={() => setActive(i)}
                 aria-label={`View ${productPhotoAlt(title, i)}`}
                 aria-current={i === active ? "true" : undefined}
-                className={cn("relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-muted/30 transition sm:h-[4.5rem] sm:w-[4.5rem]", i === active ? "border-primary" : "border-border/60 opacity-75 hover:opacity-100")}
+                className={cn("relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition sm:h-[4.5rem] sm:w-[4.5rem]", i === active ? "border-primary" : "border-border/60 opacity-75 hover:opacity-100")}
               >
-                <Image src={img.url} alt={productPhotoAlt(title, i)} fill sizes="72px" className="object-cover" />
+                <Image src={img.url} alt={productPhotoAlt(title, i)} fill sizes="72px" className="object-contain" />
               </button>
             ))}
           </div>
         )}
-        <p className="text-center text-xs text-muted-foreground">Select a photo to view it · Use the expand control for a closer look</p>
       </div>
 
       {isViewerOpen && images[active] && (

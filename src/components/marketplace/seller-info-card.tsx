@@ -29,13 +29,13 @@ export function SellerInfoCard({
   const showWhatsapp = (contactPreference === "WHATSAPP" || contactPreference === "ANY") && whatsapp;
 
   return (
-    <div className="glass flex flex-col gap-4 rounded-2xl p-5">
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 sm:p-4">
       <Link href={`/sellers/${seller.slug}`} className="flex items-center gap-3">
-        <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary-400 to-secondary text-sm font-medium text-primary-foreground">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary-400 to-secondary text-sm font-medium text-primary-foreground">
           {seller.businessName[0]?.toUpperCase()}
         </div>
-        <div>
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-1.5 break-words text-sm font-semibold text-foreground">
             {seller.businessName}
             {seller.verificationStatus === "VERIFIED" && (
               <BadgeCheck className="h-4 w-4 shrink-0 text-primary" aria-label="Verified seller" />
@@ -45,23 +45,13 @@ export function SellerInfoCard({
         </div>
       </Link>
 
-      {seller.verificationStatus === "VERIFIED" && (
-        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-          <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-          MaliHub verified seller
-        </p>
-      )}
-
-      <div className="flex items-center gap-1.5 text-sm">
-        <Star
-          className={rating > 0 ? "h-4 w-4 fill-primary-400 text-primary-400" : "h-4 w-4 text-muted-foreground/40"}
-          aria-hidden
-        />
-        <span className="font-medium text-foreground">{rating > 0 ? rating.toFixed(1) : "New seller"}</span>
-        {rating > 0 && (
+      {rating > 0 ? (
+        <div className="flex items-center gap-1.5 text-sm">
+          <Star className="h-4 w-4 fill-primary text-primary" aria-hidden />
+          <span className="font-medium text-foreground">{rating.toFixed(1)}</span>
           <span className="text-xs text-muted-foreground">({seller.ratingCount ?? 0} reviews)</span>
-        )}
-      </div>
+        </div>
+      ) : <p className="text-xs text-muted-foreground">No seller reviews yet</p>}
 
       {!isOwnListing && showWhatsapp && (
         <div className="flex flex-col gap-2">

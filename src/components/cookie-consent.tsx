@@ -166,7 +166,7 @@ function CookiePreferencesDialog({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">Analytics cookies</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">Google Analytics</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Google Analytics and MaliHub site analytics</p>
                   </div>
                   <button
                     type="button"
@@ -246,7 +246,7 @@ export function CookieBanner() {
               </h2>
               <p id="cookie-banner-desc" className="mt-1 text-sm leading-6 text-muted-foreground">
                 MaliHub uses essential cookies to keep the marketplace secure. With your permission, we also use
-                optional analytics cookies to improve the experience.{" "}
+                optional Google Analytics and MaliHub site analytics to improve the experience.{" "}
                 <Link href="/privacy#cookies" className="text-primary underline underline-offset-2 hover:text-primary-400">
                   Learn more
                 </Link>

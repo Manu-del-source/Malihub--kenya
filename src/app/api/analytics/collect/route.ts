@@ -4,6 +4,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { verifySameOrigin } from "@/lib/csrf";
 import { getCurrentUser, isAdministratorRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { analyticsPageGroup } from "@/lib/analytics-privacy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,29 +56,22 @@ export async function POST(request: NextRequest) {
   const input = body as Record<string, unknown>;
   const visitorId = typeof input.visitorId === "string" ? input.visitorId : "";
   const eventName = typeof input.eventName === "string" ? input.eventName : "";
-  const pagePath = typeof input.pagePath === "string" ? input.pagePath : "";
+  const pagePath = analyticsPageGroup(typeof input.pagePath === "string" ? input.pagePath : "");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(visitorId) || !ALLOWED_EVENTS.has(eventName)) return NextResponse.json({ error: "Invalid event" }, { status: 400 });
-  if (!pagePath.startsWith("/") || pagePath.startsWith("//") || pagePath.startsWith("/admin") || pagePath.length > 300) return NextResponse.json({ error: "Invalid page path" }, { status: 400 });
+  if (!pagePath) return new NextResponse(null, { status: 204 });
 
   const visitorHash = createHash("sha256").update(visitorId).digest("hex");
   const recentCount = await prisma.siteAnalyticsEvent.count({ where: { visitorHash, createdAt: { gte: new Date(Date.now() - 60_000) } } });
   if (recentCount >= 60) return NextResponse.json({ ok: false }, { status: 429 });
 
-  let referrerHost: string | null = null;
-  if (typeof input.referrer === "string" && input.referrer) {
-    try { referrerHost = new URL(input.referrer).hostname.slice(0, 120); } catch { referrerHost = null; }
-  }
-  const rawData = input.data && typeof input.data === "object" ? input.data as Record<string, unknown> : {};
-  const label = typeof rawData.label === "string" ? rawData.label.replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ").replaceAll("<", " ").replaceAll(">", " ").replace(new RegExp("[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}", "gi"), "[email]").replace(new RegExp("[0-9+(). -]{9,}", "g"), "[number]").slice(0, 80) : undefined;
-
+  // Ignore referrer URLs, arbitrary eventData and labels from all clients,
+  // including older builds. Only the fixed event name and route bucket survive.
   await prisma.siteAnalyticsEvent.create({
     data: {
       visitorHash,
       eventName,
-      pagePath: (pagePath.split("?")[0] ?? "/").slice(0, 300),
-      referrerHost,
+      pagePath,
       deviceType: deviceFromUserAgent(request.headers.get("user-agent") ?? ""),
-      eventData: label ? { label } : undefined,
     },
   });
   return NextResponse.json({ ok: true }, { status: 202 });

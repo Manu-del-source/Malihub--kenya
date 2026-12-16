@@ -10,7 +10,7 @@ export type AnalyticsPageGroup = (typeof ANALYTICS_PAGE_GROUPS)[number];
 
 export function analyticsPageGroup(raw: string): AnalyticsPageGroup | null {
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.length > 300) return null;
-  const path = raw.split(/[?#]/, 1)[0].replace(/\/$/, "") || "/";
+  const path = (raw.split(/[?#]/, 1)[0] ?? "").replace(/\/$/, "") || "/";
   if ((ANALYTICS_PAGE_GROUPS as readonly string[]).includes(path)) {
     return path as AnalyticsPageGroup;
   }

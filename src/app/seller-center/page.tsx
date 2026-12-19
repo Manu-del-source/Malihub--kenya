@@ -5,7 +5,7 @@ import { Container } from "@/components/ui/container";
 export const metadata = {
   title: "Sell products online in Kenya",
   alternates: { canonical: "/seller-center" },
-  description: "Join the MaliHub Seller Programme and reach buyers across Kenya.",
+  description: "Learn how to sell products online in Kenya with MaliHub. Apply for a seller account, publish approved listings and manage orders through Seller Centre.",
 };
 
 export default function SellerCentrePage() {
@@ -31,10 +31,10 @@ export default function SellerCentrePage() {
                 MaliHub Seller Programme
               </p>
               <h1 className="mt-3 max-w-xl font-display text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-                Bring your business to MaliHub.
+                Sell products online in Kenya.
               </h1>
               <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-                Open your shop, reach buyers across Kenya and manage your products and orders from one dedicated Seller Centre.
+                Bring your business to MaliHub. Create a shop profile, reach buyers across Kenya and manage your products and orders from one dedicated Seller Centre.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/register?redirectTo=%2Fseller%2Fonboarding" className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary-400">
@@ -66,6 +66,17 @@ export default function SellerCentrePage() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section aria-labelledby="seller-getting-started" className="mt-8 rounded-2xl border border-foreground/10 bg-card p-6 sm:p-10">
+          <h2 id="seller-getting-started" className="font-display text-2xl font-semibold">How to get started as a seller</h2>
+          <ol className="mt-4 list-decimal space-y-4 pl-5 text-sm leading-6 text-muted-foreground">
+            <li><strong className="text-foreground">Apply for a seller account.</strong> Create an account or sign in, then provide your business details and location in the seller application.</li>
+            <li><strong className="text-foreground">Wait for review.</strong> MaliHub reviews seller applications before enabling product publication.</li>
+            <li><strong className="text-foreground">Publish accurate listings.</strong> Once approved, add clear product photos, descriptions, prices in Kenyan shillings and current availability.</li>
+            <li><strong className="text-foreground">Manage enquiries and orders.</strong> Keep product details up to date and arrange fulfilment for customer orders through your Seller Centre.</li>
+          </ol>
+          <p className="mt-5 text-sm leading-6 text-muted-foreground">Not sure whether MaliHub fits your business? <Link href="/marketplace" className="font-medium text-primary underline underline-offset-4">Browse current listings</Link> or <Link href="/contact" className="font-medium text-primary underline underline-offset-4">contact MaliHub</Link> before applying.</p>
         </section>
       </Container>
     </main>

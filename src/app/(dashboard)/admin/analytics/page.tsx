@@ -4,6 +4,7 @@ import { Container } from "@/components/ui/container";
 import { AdminStatCard } from "@/components/shell/admin/admin-stat-card";
 import { requireAdministrator } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { ANALYTICS_PAGE_GROUPS } from "@/lib/analytics-privacy";
 import { AnalyticsAutoRefresh } from "@/components/shell/admin/analytics-auto-refresh";
 
 export const dynamic = "force-dynamic";
@@ -19,19 +20,19 @@ export default async function AdminAnalyticsPage() {
   const since24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const liveSince = new Date(now.getTime() - 5 * 60 * 1000);
-  const recentWhere = { createdAt: { gte: since24h } };
+  const pageFilter = { in: [...ANALYTICS_PAGE_GROUPS] };
+  const recentWhere = { createdAt: { gte: since24h }, pagePath: pageFilter };
 
-  const [pageViews, visitors24h, liveVisitors, productViews, eventGroups, topPages, devices, recentEvents, trendEvents, searchEvents] = await Promise.all([
+  const [pageViews, visitors24h, liveVisitors, productViews, eventGroups, topPages, devices, recentEvents, trendEvents] = await Promise.all([
     prisma.siteAnalyticsEvent.count({ where: { ...recentWhere, eventName: "page_view" } }),
     prisma.siteAnalyticsEvent.findMany({ where: recentWhere, distinct: ["visitorHash"], select: { visitorHash: true } }),
-    prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: liveSince } }, distinct: ["visitorHash"], select: { visitorHash: true } }),
+    prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: liveSince }, pagePath: pageFilter }, distinct: ["visitorHash"], select: { visitorHash: true } }),
     prisma.siteAnalyticsEvent.count({ where: { ...recentWhere, eventName: "product_view" } }),
     prisma.siteAnalyticsEvent.groupBy({ by: ["eventName"], where: { ...recentWhere, eventName: { not: "heartbeat" } }, _count: { _all: true }, orderBy: { _count: { eventName: "desc" } } }),
     prisma.siteAnalyticsEvent.groupBy({ by: ["pagePath"], where: { ...recentWhere, eventName: { in: ["page_view", "product_view"] } }, _count: { _all: true }, orderBy: { _count: { pagePath: "desc" } }, take: 8 }),
     prisma.siteAnalyticsEvent.groupBy({ by: ["deviceType"], where: { ...recentWhere, eventName: { in: ["page_view", "product_view"] } }, _count: { _all: true }, orderBy: { _count: { deviceType: "desc" } } }),
-    prisma.siteAnalyticsEvent.findMany({ where: { ...recentWhere, eventName: { not: "heartbeat" } }, orderBy: { createdAt: "desc" }, take: 15, select: { eventName: true, pagePath: true, referrerHost: true, deviceType: true, createdAt: true } }),
-    prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: since7d }, eventName: { in: ["page_view", "product_view"] } }, orderBy: { createdAt: "asc" }, take: 5000, select: { createdAt: true } }),
-    prisma.siteAnalyticsEvent.findMany({ where: { ...recentWhere, eventName: "search" }, orderBy: { createdAt: "desc" }, take: 200, select: { eventData: true } }),
+    prisma.siteAnalyticsEvent.findMany({ where: { ...recentWhere, eventName: { not: "heartbeat" } }, orderBy: { createdAt: "desc" }, take: 15, select: { eventName: true, pagePath: true, deviceType: true, createdAt: true } }),
+    prisma.siteAnalyticsEvent.findMany({ where: { createdAt: { gte: since7d }, pagePath: pageFilter, eventName: { in: ["page_view", "product_view"] } }, orderBy: { createdAt: "asc" }, take: 5000, select: { createdAt: true } }),
   ]);
 
   const trend = Array.from({ length: 7 }, (_, index) => {
@@ -45,16 +46,6 @@ export default async function AdminAnalyticsPage() {
   });
   const maxTrend = Math.max(1, ...trend.map((day) => day.count));
   const deviceIcon = (name: string) => name === "mobile" ? Smartphone : name === "tablet" ? Tablet : Monitor;
-  const searchCounts = new Map<string, number>();
-  for (const event of searchEvents) {
-    const data = event.eventData as { label?: unknown } | null;
-    if (typeof data?.label === "string" && data.label.trim()) {
-      const term = data.label.trim();
-      searchCounts.set(term, (searchCounts.get(term) ?? 0) + 1);
-    }
-  }
-  const popularSearches = [...searchCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-
   return (
     <Container className="flex flex-col gap-8 py-8">
       <AnalyticsAutoRefresh />
@@ -68,7 +59,7 @@ export default async function AdminAnalyticsPage() {
       </header>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Visitor metrics">
-        <AdminStatCard label="Active in last 5 minutes" value={liveVisitors.length.toLocaleString()} icon={Activity} tone={liveVisitors.length ? "success" : "default"} hint="Unique anonymous browsers" />
+        <AdminStatCard label="Active in last 5 minutes" value={liveVisitors.length.toLocaleString()} icon={Activity} tone={liveVisitors.length ? "success" : "default"} hint="Unique pseudonymous browser sessions" />
         <AdminStatCard label="Visitors · last 24 hours" value={visitors24h.length.toLocaleString()} icon={Users} />
         <AdminStatCard label="Page views · last 24 hours" value={pageViews.toLocaleString()} icon={Eye} />
         <AdminStatCard label="Product views · last 24 hours" value={productViews.toLocaleString()} icon={Activity} />
@@ -92,7 +83,7 @@ export default async function AdminAnalyticsPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="glass rounded-2xl p-5">
-          <h2 className="font-display text-lg font-medium">Most visited pages</h2>
+          <h2 className="font-display text-lg font-medium">Most visited page groups</h2>
           <div className="mt-4 space-y-3">
             {topPages.length ? topPages.map((row) => (
               <div key={row.pagePath} className="flex items-center justify-between gap-3 border-b border-border/60 pb-2 last:border-0">
@@ -129,7 +120,7 @@ export default async function AdminAnalyticsPage() {
               <div key={event.createdAt.toISOString() + event.pagePath + event.eventName} className="flex items-start justify-between gap-3 border-b border-border/60 pb-2 last:border-0">
                 <div className="min-w-0">
                   <p className="text-sm capitalize">{event.eventName.replaceAll("_", " ")}</p>
-                  <p className="truncate text-xs text-muted-foreground">{event.pagePath}{event.referrerHost ? " · from " + event.referrerHost : ""}</p>
+                  <p className="truncate text-xs text-muted-foreground">{event.pagePath}</p>
                 </div>
                 <time className="shrink-0 text-[11px] text-muted-foreground">{new Intl.DateTimeFormat("en-KE", { hour: "2-digit", minute: "2-digit" }).format(event.createdAt)}</time>
               </div>
@@ -137,7 +128,7 @@ export default async function AdminAnalyticsPage() {
           </div>
         </section>
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">Privacy: this dashboard uses a temporary anonymous browser identifier, stores a one-way hash, and does not store visitor IP addresses, names, emails, or account IDs. Visitors who reject optional analytics are not tracked here.</p>
+      <p className="text-xs leading-5 text-muted-foreground">Privacy: new first-party events use a hashed session identifier and fixed page groups. We count search actions, not search terms, and do not store referrer URLs or arbitrary labels. Visitors who reject optional analytics are not tracked here. Historical records are subject to the retention review.</p>
     </Container>
   );
 }

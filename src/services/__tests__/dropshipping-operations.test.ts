@@ -653,6 +653,36 @@ describe("returns, disputes and payout holds", () => {
     assert.ok(auditLogs.some((log) => log.action === "supplier_return.payout_hold"));
   });
 
+  it("scopes return request replays to the authenticated buyer and fulfilment", async () => {
+    const task = await createTask();
+    const input = {
+      fulfilmentId: String(task.id), buyerId: BUYER_ID, reason: "DAMAGED" as const,
+      reasonNote: "The item was delivered damaged.", idempotencyKey: "scoped-return-replay",
+    };
+    const first = await returnService.createSupplierReturnRequest(prisma as never, input);
+    const replay = await returnService.createSupplierReturnRequest(prisma as never, input);
+    assert.equal(replay.id, first.id);
+    assert.equal(replay.idempotent, true);
+
+    await assert.rejects(
+      () => returnService.createSupplierReturnRequest(prisma as never, { ...input, buyerId: randomUUID() }),
+      (error: unknown) => (error as { code?: string }).code === "forbidden",
+    );
+    await assert.rejects(
+      () => returnService.createSupplierReturnRequest(prisma as never, { ...input, fulfilmentId: randomUUID() }),
+      (error: unknown) => (error as { code?: string }).code === "not_found",
+    );
+
+    const secondId = randomUUID();
+    dbRows.fulfilments.set(secondId, { ...task, id: secondId, orderItemId: randomUUID() });
+    await assert.rejects(
+      () => returnService.createSupplierReturnRequest(prisma as never, { ...input, fulfilmentId: secondId }),
+      (error: unknown) => (error as { code?: string }).code === "duplicate",
+    );
+    assert.equal(dbRows.returns.size, 1);
+    assert.equal(dbRows.cases.size, 1);
+  });
+
   it("creates at most one pending refund request and requires provider completion", async () => {
     const task = await createTask();
     const taskId = String(task.id);

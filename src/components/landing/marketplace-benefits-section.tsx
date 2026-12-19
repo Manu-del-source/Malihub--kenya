@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowLeftRight, MapPin, MessageCircle } from "lucide-react";
 import { Container } from "@/components/ui/container";
 
@@ -48,6 +49,12 @@ export function MarketplaceBenefitsSection() {
             </article>
           ))}
         </div>
+
+        <nav aria-label="Shopping and selling" className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium">
+          <Link href="/categories/electronics" className="text-primary underline-offset-4 hover:underline">Shop electronics in Kenya</Link>
+          <Link href="/marketplace?county=Nairobi" className="text-primary underline-offset-4 hover:underline">Browse listings in Nairobi</Link>
+          <Link href="/seller-center" className="text-primary underline-offset-4 hover:underline">Sell products on MaliHub</Link>
+        </nav>
       </Container>
     </section>
   );

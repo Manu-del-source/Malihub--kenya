@@ -1,3 +1,4 @@
+import { publicDeliveryRates } from "@/modules/orders/delivery-pricing";
 import Link from "next/link";
 import { MapPin, Package, ShieldCheck, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -123,7 +124,7 @@ export async function ProductDetail({
             )}
 
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-y border-border py-3 text-xs text-muted-foreground sm:text-sm">
-              <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-primary" aria-hidden />{product.subCounty ? `${product.subCounty}, ` : ""}{product.county}</span>
+              <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-primary" aria-hidden />Item location · {product.subCounty ? `${product.subCounty}, ` : ""}{product.county}</span>
               <span className="inline-flex items-center gap-1.5">
                 <Package className="h-4 w-4 text-primary" aria-hidden />
                 {isSold
@@ -133,6 +134,8 @@ export async function ProductDetail({
                     : `${product.quantity} available`}
               </span>
             </div>
+
+            {!isSold && !isOwnListing && <DeliveryPreview />}
 
             <div className="mt-4">
               {!isOwnListing ? (
@@ -166,7 +169,13 @@ export async function ProductDetail({
 
           <div className="rounded-lg border border-border bg-card px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" aria-hidden />Pay through MaliHub checkout</div>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Available payment methods are shown at checkout. Payment status is verified with the payment provider. Where a county delivery rate is available, it is shown at checkout; otherwise delivery is arranged separately with the seller. Returns and refunds follow MaliHub&apos;s published terms; MaliHub does not provide escrow.</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              Choose a payment method at checkout. MaliHub confirms payment with the provider and does not provide escrow.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-primary underline underline-offset-4">
+              <Link href="/returns">Returns and refunds</Link>
+              <Link href="/support">Get help with an order</Link>
+            </div>
           </div>
         </div>
       </div>
@@ -189,7 +198,7 @@ export async function ProductDetail({
             {product.size && <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Size</dt><dd className="text-right font-medium text-foreground">{product.size}{product.sizeSystem ? ` (${product.sizeSystem === "CLOTHING" ? "Clothing" : product.sizeSystem})` : ""}</dd></div>}
             {product.availableSizes && <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Available sizes</dt><dd className="text-right font-medium text-foreground">{product.availableSizes}</dd></div>}
             {product.packSize && <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Pack size / unit</dt><dd className="text-right font-medium text-foreground">{product.packSize}</dd></div>}
-            <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Location</dt><dd className="text-right font-medium text-foreground">{product.subCounty ? `${product.subCounty}, ` : ""}{product.county}</dd></div>
+            <div className="flex items-start justify-between gap-4 py-2"><dt className="text-muted-foreground">Item location</dt><dd className="text-right font-medium text-foreground">{product.subCounty ? `${product.subCounty}, ` : ""}{product.county}</dd></div>
           </dl>
         </details>
         <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-2">
@@ -201,5 +210,32 @@ export async function ProductDetail({
       <SimilarListings listings={similar} />
       </main>
     </>
+  );
+}
+
+function DeliveryPreview() {
+  const rates = publicDeliveryRates();
+  return (
+    <div className="mt-3 text-sm leading-5">
+      {rates === null ? (
+        <p><strong>Delivery charged separately.</strong> Confirm the cost and arrival date with the seller before paying.</p>
+      ) : rates.length === 0 ? (
+        <p>Delivery rates unavailable. <Link href="/contact" className="underline">Contact support</Link> before ordering.</p>
+      ) : (
+        <details>
+          <summary className="cursor-pointer py-2 font-semibold text-primary">Check delivery by county</summary>
+          <p className="text-muted-foreground">Estimated fee per seller. Confirm the total at checkout and the arrival date with the seller.</p>
+          <dl className="my-2 max-h-48 divide-y divide-border overflow-y-auto pr-2" tabIndex={0} aria-label="Delivery estimates">
+            {rates.map(({ county, feeCents }) => (
+              <div key={county} className="flex justify-between gap-3 py-2">
+                <dt>{county}</dt>
+                <dd className="font-medium tabular-nums">{formatKes(feeCents)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>County missing? <Link href="/contact" className="underline">Contact support</Link> before ordering.</p>
+        </details>
+      )}
+    </div>
   );
 }

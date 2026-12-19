@@ -13,7 +13,10 @@ export function HeroSection() {
         aria-hidden
       />
       <Container>
-        <div className="mb-4 flex justify-end text-xs text-muted-foreground sm:mb-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground sm:mb-6">
+          <Link href="/seller-center" className="rounded-full border border-primary/40 px-3 py-2 font-semibold text-primary hover:bg-primary/10">
+            Sell on MaliHub
+          </Link>
           <Link
             href="/marketplace"
             className="inline-flex items-center gap-1.5 font-medium transition-colors hover:text-gold"

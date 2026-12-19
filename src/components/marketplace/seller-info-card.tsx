@@ -38,12 +38,21 @@ export function SellerInfoCard({
           <p className="flex flex-wrap items-center gap-1.5 break-words text-sm font-semibold text-foreground">
             {seller.businessName}
             {seller.verificationStatus === "VERIFIED" && (
-              <BadgeCheck className="h-4 w-4 shrink-0 text-primary" aria-label="Verified seller" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                <BadgeCheck className="h-4 w-4" aria-hidden /> Verified seller
+              </span>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">{seller.county} · Seller profile</p>
+          <p className="text-xs text-muted-foreground">Seller profile{seller.county ? " · Based in " + seller.county : ""}</p>
         </div>
       </Link>
+
+      {seller.verificationStatus === "VERIFIED" && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          MaliHub checked this seller. The badge does not guarantee product quality or delivery.{" "}
+          <Link href="/about" className="underline">Learn more</Link>
+        </p>
+      )}
 
       {rating > 0 ? (
         <div className="flex items-center gap-1.5 text-sm">

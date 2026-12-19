@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { ListingGridSkeleton } from "@/components/marketplace/listing-skeleton";
 import type { Metadata } from "next";
 import { MarketplaceBenefitsSection } from "@/components/landing/marketplace-benefits-section";
 import { HeroSection } from "@/components/landing/hero-section";
@@ -60,7 +62,14 @@ export default async function HomePage() {
           className="border-y border-foreground/10 bg-background py-8 text-foreground sm:py-12"
         >
           <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-            <MarketplaceBrowser rawParams={{}} heading="Latest listings" compact featuredCarousel />
+            <Suspense fallback={
+              <div>
+                <p id="latest-listings-heading" role="status" className="mb-4 font-semibold">Loading latest listings…</p>
+                <ListingGridSkeleton count={4} />
+              </div>
+            }>
+              <MarketplaceBrowser rawParams={{}} heading="Latest listings" compact featuredCarousel />
+            </Suspense>
           </div>
         </section>
 

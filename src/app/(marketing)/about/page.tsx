@@ -46,7 +46,10 @@ export default function AboutPage() {
         <section className="mt-10 rounded-2xl border border-border p-5 sm:p-6">
           <h2 className="text-xl font-semibold">Verified sellers, confirmed payments</h2>
           <p className="mt-2 leading-7 text-muted-foreground">
-            We verify sellers before their listings go live and confirm Paystack payments, so you always know who you&apos;re dealing with.
+            The verified badge means the seller has passed MaliHub&apos;s seller checks. It does not guarantee the item or delivery.
+            We confirm checkout payments with Paystack. MaliHub does not provide escrow.
+            Ask the seller to confirm stock, dispatch location and delivery time before paying.{" "}
+            <Link href="/returns" className="underline">How returns and refunds work</Link>
           </p>
         </section>
 

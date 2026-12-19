@@ -28,6 +28,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
     links: [
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
+      { label: "Returns & refunds", href: "/returns" },
       { label: "Support & safety", href: "/support" },
       { label: "Email support", href: SUPPORT_MAILTO },
     ],

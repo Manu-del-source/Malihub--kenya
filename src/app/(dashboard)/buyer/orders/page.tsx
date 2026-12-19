@@ -1,3 +1,4 @@
+import { reviewableBy } from "@/services/seller-feedback";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -51,16 +52,12 @@ export default async function BuyerOrdersPage({
   } else if (filter === "shipped") {
     filteredOrders = orders.filter((order) => order.status === "SHIPPED");
   } else if (filter === "to-review") {
-    const reviewed = await prisma.orderReview.findMany({
-      where: { authorId: user.id },
-      select: { orderId: true },
+    const eligible = await prisma.order.findMany({
+      where: { ...reviewableBy(user.id), id: { in: orders.map(order => order.id) } },
+      select: { id: true },
     });
-    const reviewedIds = new Set(reviewed.map((review) => review.orderId));
-    filteredOrders = orders.filter(
-      (order) =>
-        (order.status === "DELIVERED" || order.status === "COMPLETED") &&
-        !reviewedIds.has(order.id),
-    );
+    const eligibleIds = new Set(eligible.map(order => order.id));
+    filteredOrders = orders.filter(order => eligibleIds.has(order.id));
   } else if (filter === "returns") {
     const cases = await prisma.buyerProtectionCase.findMany({
       where: { buyerId: user.id, status: { in: ["OPEN", "UNDER_REVIEW"] } },
@@ -176,6 +173,7 @@ export default async function BuyerOrdersPage({
                   <p className="text-xs text-muted-foreground">{order.seller.businessName}</p>
                 </div>
               </div>
+              {filter === "to-review" && <p className="mt-3 text-sm font-semibold text-primary">Rate this seller →</p>}
             </Link>
           ))}
         </div>

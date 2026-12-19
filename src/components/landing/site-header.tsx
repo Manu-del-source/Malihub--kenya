@@ -16,6 +16,7 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = { Tv, Smartphone, Shirt, Foot
 
 const NAV_LINKS = [
   { label: "Explore", href: "/marketplace" },
+  { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
 ];
 

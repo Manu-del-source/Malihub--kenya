@@ -27,6 +27,15 @@ export function estimateCountyDelivery(countyInput: string): DeliveryEstimate {
   const raw = process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON;
   if (!raw) throw new Error("Delivery pricing is not configured yet. Please contact support before placing this order.");
 
+  const value = readRates(raw)[county];
+  if (!validFee(value)) {
+    throw new Error("Delivery is not yet priced for this county. Please contact support before placing this order.");
+  }
+
+  return { county, feeCents: value, source: "COUNTY_RATE", requiresConfirmation: true };
+}
+
+function readRates(raw: string): Record<string, unknown> {
   let rates: unknown;
   try {
     rates = JSON.parse(raw);
@@ -36,11 +45,29 @@ export function estimateCountyDelivery(countyInput: string): DeliveryEstimate {
   if (!rates || typeof rates !== "object" || Array.isArray(rates)) {
     throw new Error("Delivery pricing configuration is invalid. Please contact support.");
   }
+  return rates as Record<string, unknown>;
+}
 
-  const value = (rates as Record<string, unknown>)[county];
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-    throw new Error("Delivery is not yet priced for this county. Please contact support before placing this order.");
+/** null means delivery is arranged separately. An empty list means no usable rates. */
+export function publicDeliveryRates(): DeliveryEstimate[] | null {
+  const raw = process.env.MALIHUB_DELIVERY_COUNTY_RATES_JSON;
+  if (!raw) return null;
+  let rates: Record<string, unknown>;
+  try {
+    rates = readRates(raw);
+  } catch {
+    return [];
   }
+  const quotes: DeliveryEstimate[] = [];
+  for (const county of KENYA_COUNTIES) {
+    const value = rates[county];
+    if (validFee(value)) {
+      quotes.push({ county, feeCents: value, source: "COUNTY_RATE", requiresConfirmation: true });
+    }
+  }
+  return quotes.sort((a, b) => a.county.localeCompare(b.county));
+}
 
-  return { county, feeCents: value, source: "COUNTY_RATE", requiresConfirmation: true };
+function validFee(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }

@@ -8,10 +8,12 @@ import type { SellerVerificationStatus } from "@/types";
 
 export function SellerInfoCard({
   seller,
+  completed,
   contactPreference,
   whatsapp,
   isOwnListing,
 }: {
+  completed?: number;
   seller: {
     businessName: string;
     slug: string;
@@ -38,20 +40,30 @@ export function SellerInfoCard({
           <p className="flex flex-wrap items-center gap-1.5 break-words text-sm font-semibold text-foreground">
             {seller.businessName}
             {seller.verificationStatus === "VERIFIED" && (
-              <BadgeCheck className="h-4 w-4 shrink-0 text-primary" aria-label="Verified seller" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                <BadgeCheck className="h-4 w-4" aria-hidden /> Verified seller
+              </span>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">{seller.county} · Seller profile</p>
+          <p className="text-xs text-muted-foreground">Seller profile{seller.county ? " · Based in " + seller.county : ""}</p>
         </div>
       </Link>
 
+      {seller.verificationStatus === "VERIFIED" && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          MaliHub checked this seller. The badge does not guarantee product quality or delivery.{" "}
+          <Link href="/about" className="underline">Learn more</Link>
+        </p>
+      )}
+
+      {completed !== undefined && <p className="text-sm">{completed} completed {completed === 1 ? "order" : "orders"}</p>}
       {rating > 0 ? (
         <div className="flex items-center gap-1.5 text-sm">
           <Star className="h-4 w-4 fill-primary text-primary" aria-hidden />
           <span className="font-medium text-foreground">{rating.toFixed(1)}</span>
-          <span className="text-xs text-muted-foreground">({seller.ratingCount ?? 0} reviews)</span>
+          <span className="text-xs text-muted-foreground">({seller.ratingCount ?? 0} verified {seller.ratingCount === 1 ? "review" : "reviews"})</span>
         </div>
-      ) : <p className="text-xs text-muted-foreground">No seller reviews yet</p>}
+      ) : <p className="text-xs text-muted-foreground">No verified seller reviews yet</p>}
 
       {!isOwnListing && showWhatsapp && (
         <div className="flex flex-col gap-2">

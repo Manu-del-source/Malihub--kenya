@@ -74,21 +74,7 @@ export async function createSupplierReturnRequest(
 
   try {
     return await db.$transaction(async (tx) => {
-      const existingByKey = await tx.supplierReturnRequest.findUnique({
-        where: { idempotencyKey: key },
-        select: { id: true, status: true, protectionCaseId: true },
-      });
-      if (existingByKey) {
-        return { ...existingByKey, protectionCaseId: existingByKey.protectionCaseId ?? "", idempotent: true };
-      }
-      const existingByFulfilment = await tx.supplierReturnRequest.findUnique({
-        where: { fulfilmentId: input.fulfilmentId },
-        select: { id: true },
-      });
-      if (existingByFulfilment) {
-        throw new SupplierReturnError("A return request already exists for this item.", "already_exists", 409);
-      }
-
+      // Authenticate the requested fulfilment before looking up any replay key.
       const fulfilment = await tx.supplierFulfilment.findUnique({
         where: { id: input.fulfilmentId },
         select: {
@@ -100,6 +86,30 @@ export async function createSupplierReturnRequest(
       if (fulfilment.buyerId !== input.buyerId) {
         throw new SupplierReturnError("This order belongs to another buyer.", "forbidden", 403);
       }
+
+      const existingByKey = await tx.supplierReturnRequest.findUnique({
+        where: { idempotencyKey: key },
+        select: { id: true, status: true, protectionCaseId: true, buyerId: true, fulfilmentId: true },
+      });
+      if (existingByKey) {
+        if (existingByKey.buyerId !== input.buyerId || existingByKey.fulfilmentId !== input.fulfilmentId) {
+          throw new SupplierReturnError("Unable to reuse this return request key.", "duplicate", 409);
+        }
+        return {
+          id: existingByKey.id,
+          status: existingByKey.status,
+          protectionCaseId: existingByKey.protectionCaseId ?? "",
+          idempotent: true,
+        };
+      }
+      const existingByFulfilment = await tx.supplierReturnRequest.findUnique({
+        where: { fulfilmentId: input.fulfilmentId },
+        select: { id: true },
+      });
+      if (existingByFulfilment) {
+        throw new SupplierReturnError("A return request already exists for this item.", "already_exists", 409);
+      }
+
       if (fulfilment.status === "AWAITING_PAYMENT" || fulfilment.status === "CANCELLED") {
         throw new SupplierReturnError("A return cannot be requested for this fulfilment state.", "invalid_state", 409);
       }

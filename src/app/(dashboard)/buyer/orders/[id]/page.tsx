@@ -400,6 +400,21 @@ export default async function BuyerOrderDetailPage({
             >
               Open messages →
             </Link>
+            <div className="mt-4 space-y-2 border-t border-border pt-4">
+              <p className="font-medium">Problem with your order?</p>
+              <p className="text-muted-foreground">
+                Contact MaliHub for a missing, damaged or incorrect item or a payment problem.
+                Have your order number ready. A request is not a guarantee of a refund.
+              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                <Link href="/contact" className="font-medium text-primary-400 hover:underline">
+                  Contact MaliHub support
+                </Link>
+                <Link href="/returns" className="font-medium text-primary-400 hover:underline">
+                  Returns and refunds guide
+                </Link>
+              </div>
+            </div>
           </div>
         </aside>
       </div>

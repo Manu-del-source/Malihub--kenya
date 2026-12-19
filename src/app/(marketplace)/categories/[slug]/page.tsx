@@ -30,12 +30,14 @@ export async function generateMetadata({ params, searchParams }: CategoryPagePro
 
   return {
     title: slug === "home-appliances" ? "Home Appliance Prices in Kenya"
-      : slug === "electronics" ? "Electronics & Tool Prices in Kenya"
+      : slug === "electronics" ? "Shop Electronics & Tools Online in Kenya"
       : `${category.name} in Kenya`,
     ...(!populated ? { robots: { index: false, follow: true } } : {}),
     description: slug === "home-appliances"
       ? "Compare home appliance prices in Kenya on MaliHub. Browse available listings, check product sizes and specifications, and compare seller prices."
-      : `Explore ${category.name} from Kenyan sellers on MaliHub. Compare available listings and prices, filter by condition and location, and shop securely.`,
+      : slug === "electronics"
+        ? "Browse electronics and tools online in Kenya on MaliHub. Compare current product listings, specifications and prices in KSh, and filter by location and condition."
+        : `Explore ${category.name} from Kenyan sellers on MaliHub. Compare available listings and prices, filter by condition and location, and shop securely.`,
     alternates: { canonical: `/categories/${slug}` },
   };
 }

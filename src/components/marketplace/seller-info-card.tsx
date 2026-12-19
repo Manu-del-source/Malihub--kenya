@@ -8,10 +8,12 @@ import type { SellerVerificationStatus } from "@/types";
 
 export function SellerInfoCard({
   seller,
+  completed,
   contactPreference,
   whatsapp,
   isOwnListing,
 }: {
+  completed?: number;
   seller: {
     businessName: string;
     slug: string;
@@ -54,13 +56,14 @@ export function SellerInfoCard({
         </p>
       )}
 
+      {completed !== undefined && <p className="text-sm">{completed} completed {completed === 1 ? "order" : "orders"}</p>}
       {rating > 0 ? (
         <div className="flex items-center gap-1.5 text-sm">
           <Star className="h-4 w-4 fill-primary text-primary" aria-hidden />
           <span className="font-medium text-foreground">{rating.toFixed(1)}</span>
-          <span className="text-xs text-muted-foreground">({seller.ratingCount ?? 0} reviews)</span>
+          <span className="text-xs text-muted-foreground">({seller.ratingCount ?? 0} verified {seller.ratingCount === 1 ? "review" : "reviews"})</span>
         </div>
-      ) : <p className="text-xs text-muted-foreground">No seller reviews yet</p>}
+      ) : <p className="text-xs text-muted-foreground">No verified seller reviews yet</p>}
 
       {!isOwnListing && showWhatsapp && (
         <div className="flex flex-col gap-2">

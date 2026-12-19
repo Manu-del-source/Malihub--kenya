@@ -1,3 +1,4 @@
+import { sellerFeedback } from "@/services/seller-feedback";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { BadgeCheck } from "lucide-react";
@@ -28,6 +29,7 @@ export default async function StorefrontPage({ params }: Props) {
   if (!store) notFound();
   if (slug !== store.canonicalSlug) permanentRedirect(`/sellers/${store.canonicalSlug}`);
   const { seller, listings } = store;
+  const feedback = await sellerFeedback({ id: seller.id });
   return (
     <main className="min-h-svh bg-background">
       <Container className="py-6 sm:py-10">
@@ -37,7 +39,25 @@ export default async function StorefrontPage({ params }: Props) {
             {seller.verificationStatus === "VERIFIED" && <BadgeCheck className="h-6 w-6 text-primary" aria-label="Verified seller" />}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">{seller.county} · {seller.verificationStatus === "VERIFIED" ? "Verified seller" : "MaliHub managed shop"}</p>
+          <p className="mt-2 text-sm">{feedback.completed} completed {feedback.completed === 1 ? "order" : "orders"} · {listings.length} active {listings.length === 1 ? "listing" : "listings"}{listings.length === 100 ? " shown" : ""}</p>
         </header>
+        <section className="mb-6 rounded-2xl border border-border bg-card p-5">
+          <h2 className="font-semibold">Verified buyer reviews</h2>
+          {feedback.count ? (
+            <>
+              <p className="mt-1 text-sm">{feedback.average.toFixed(1)} / 5 ★ from {feedback.count} {feedback.count === 1 ? "review" : "reviews"}</p>
+              <ul className="mt-3 divide-y divide-border">
+                {feedback.recent.map((entry, i) => (
+                  <li key={i} className="flex flex-wrap gap-3 py-2 text-sm">
+                    <strong>{entry.rating} / 5 ★</strong>
+                    {entry.comment && <span>{entry.comment}</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : <p className="mt-1 text-sm">No verified reviews yet.</p>}
+          <p className="mt-2 text-xs text-muted-foreground">Only buyers with a paid, delivered or completed MaliHub order can review this seller. Each order can be reviewed once.</p>
+        </section>
         <h2 className="mb-4 text-lg font-semibold">Available products</h2>
         {listings.length ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

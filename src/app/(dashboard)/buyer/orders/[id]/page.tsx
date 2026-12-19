@@ -1,3 +1,5 @@
+import { RatingForm } from "../rating-form";
+import { reviewableBy } from "@/services/seller-feedback";
 import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
@@ -54,6 +56,15 @@ export default async function BuyerOrderDetailPage({
   // same response as a nonexistent id, so order ids can't be probed.
   const order = await getBuyerOrder(prisma, user.id, id);
   if (!order) notFound();
+
+  const delivered = order.status === "DELIVERED" || order.status === "COMPLETED";
+  const [canReview, submitted] = delivered ? await Promise.all([
+    prisma.order.findFirst({ where: { ...reviewableBy(user.id), id: order.id }, select: { id: true } }),
+    prisma.orderReview.findFirst({
+      where: { orderId: order.id, authorId: user.id, direction: "BUYER_TO_SELLER" },
+      select: { rating: true },
+    }),
+  ]) : [null, null];
 
   // Payment state for this order, ownership-scoped inside the service. A
   // PENDING order gets the real "Pay with M-Pesa" flow (which retries against
@@ -114,6 +125,12 @@ export default async function BuyerOrderDetailPage({
           </p>
         </div>
       </div>
+
+      {(canReview || submitted) && (
+        <section className="mt-5 max-w-xl rounded-2xl border border-border bg-card p-5">
+          {submitted ? <p role="status">Your seller rating · {submitted.rating} / 5 ★</p> : <RatingForm orderId={order.id} />}
+        </section>
+      )}
 
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">

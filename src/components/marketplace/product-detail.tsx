@@ -1,4 +1,5 @@
 import { publicDeliveryRates } from "@/modules/orders/delivery-pricing";
+import { sellerFeedback } from "@/services/seller-feedback";
 import Link from "next/link";
 import { MapPin, Package, ShieldCheck, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,7 @@ export async function ProductDetail({
 }) {
   const user = (await getCurrentUser())?.user;
   const shareWhatsapp = product.contactPreference === "WHATSAPP" || product.contactPreference === "ANY";
-  const [isFavorited, similar, sellerProfile] = await Promise.all([
+  const [isFavorited, similar, sellerProfile, feedback] = await Promise.all([
     user
       ? prisma.wishlist
           .findUnique({ where: { userId_productId: { userId: user.id, productId: product.id } } })
@@ -52,6 +53,7 @@ export async function ProductDetail({
     shareWhatsapp
       ? prisma.profile.findUnique({ where: { userId: product.ownerId }, select: { whatsapp: true } })
       : Promise.resolve(null),
+    sellerFeedback({ products: { some: { id: product.id } } }),
   ]);
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://www.malihubke.online";
@@ -165,7 +167,7 @@ export async function ProductDetail({
             </div>
           </section>
 
-          <SellerInfoCard seller={product.seller} contactPreference={product.contactPreference} whatsapp={sellerProfile?.whatsapp} isOwnListing={isOwnListing} />
+          <SellerInfoCard completed={feedback.completed} seller={{ ...product.seller, ratingAverage: feedback.average, ratingCount: feedback.count }} contactPreference={product.contactPreference} whatsapp={sellerProfile?.whatsapp} isOwnListing={isOwnListing} />
 
           <div className="rounded-lg border border-border bg-card px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" aria-hidden />Pay through MaliHub checkout</div>

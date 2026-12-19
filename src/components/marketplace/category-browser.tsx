@@ -40,7 +40,7 @@ export function CategoryBrowser({
   return (
     <nav aria-label="Departments" className="min-w-0 self-start rounded-lg border border-border bg-card p-1 lg:p-2">
       <h2 className="px-2 py-2 text-xs font-semibold sm:text-sm">Departments</h2>
-      {[{ slug: "", name: "All products" }, ...categories].map(({ slug, name }) => {
+      {[{ slug: "", name: "All products", count: 0 }, ...categories].map(({ slug, name, count }) => {
         const params = new URLSearchParams(query);
         if (slug) params.set("category", slug);
         else params.delete("category");
@@ -52,6 +52,7 @@ export function CategoryBrowser({
             className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-xs sm:flex-row sm:justify-start sm:gap-3 sm:px-3 sm:text-left sm:text-sm ${active ? "bg-primary/15 font-semibold text-foreground" : "text-muted-foreground hover:bg-muted"}`}>
             <Icon aria-hidden className="h-4 w-4 shrink-0" />
             <span className="min-w-0 break-words">{name}</span>
+            {count > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground sm:ml-auto">{count}</span>}
           </Link>
         );
       })}

@@ -83,6 +83,7 @@ export default async function SellerDashboardPage() {
             {seller.verificationStatus}
           </Badge>
           <SellerBusinessNameEditor initialName={seller.businessName} />
+          <Link className="text-sm font-medium text-primary underline" href="/seller/earnings">Earnings and statements</Link>
         </div>
         {isVerified && (
           <Link

@@ -8,13 +8,11 @@ export function cn(...inputs: ClassValue[]) {
 
 /** Format integer cents as a KES currency string, e.g. 150000 -> "KSh 1,500". */
 export function formatKes(cents: number): string {
-  return new Intl.NumberFormat("en-KE", {
-    style: "currency",
-    currency: "KES",
-    maximumFractionDigits: 0,
-  })
-    .format(cents / 100)
-    .replace("KES", "KSh");
+  // ICU can produce "Ksh" on the server and "KES" in a browser without
+  // en-KE data. Keep the symbol, non-breaking space and grouping identical.
+  const shillings = Math.round(Math.abs(cents) / 100);
+  const grouped = String(shillings).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${cents < 0 ? "-" : ""}KSh\u00a0${grouped}`;
 }
 
 /** Convert a KES major-unit amount (e.g. from a form) into integer cents. */

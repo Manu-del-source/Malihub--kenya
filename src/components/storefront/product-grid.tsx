@@ -1,10 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, MapPin, Star } from "lucide-react";
-import { productDetailPath } from "@/utils";
+import { formatKes, productDetailPath } from "@/utils";
 
 type Product = { id: string; title: string; slug: string; priceCents: number; county: string; condition: string; imageUrl: string | null; categoryName: string; categorySlug: string; sellerName: string; sellerVerified: boolean; rating: number; ratingCount: number };
-const price = (cents: number) => new Intl.NumberFormat("en-KE", { style: "currency", currency: "KES", maximumFractionDigits: 0 }).format(cents / 100);
 
 export function ProductGrid({ products }: { products: Product[] }) {
   return <section aria-labelledby="best-sellers-heading">
@@ -27,7 +26,7 @@ export function ProductGrid({ products }: { products: Product[] }) {
           </div>
         </Link>
         <div className="flex items-center justify-between gap-2 px-3 pb-4 sm:px-4">
-          <p className="text-sm font-semibold text-foreground sm:text-base">{price(product.priceCents)}</p>
+          <p className="text-sm font-semibold text-foreground sm:text-base">{formatKes(product.priceCents)}</p>
           <Link href={productDetailPath(product.slug)} aria-label={`View ${product.title} purchase options`} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-foreground/10 text-primary transition hover:border-primary/50 hover:bg-primary/10"><ArrowUpRight size={16} /></Link>
         </div>
       </article>)}

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 const options = [
   { value: "none", label: "Normal mode", detail: "Use MaliHub's standard copper and dark theme." },
   { value: "christmas", label: "Christmas", detail: "Festive red and gold accents with a Christmas message." },
-  { value: "new-year", label: "New Year", detail: "Gold accents and a New Year message." },
+  { value: "new-year", label: "New Year", detail: "Midnight blue banner with fireworks and a gold Happy New Year greeting." },
   { value: "eid", label: "Eid", detail: "Emerald and gold accents with an Eid greeting." },
   { value: "black-friday", label: "Black Friday", detail: "High-contrast monochrome promotional styling." },
 ] as const;

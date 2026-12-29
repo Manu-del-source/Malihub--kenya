@@ -52,9 +52,12 @@ export async function MarketplaceBrowser({
   const clientParamsString = new URLSearchParams(
     Object.entries(flatParams).filter(([k, v]) => !!v && k !== "cursor") as [string, string][]
   ).toString();
+  // The compact homepage has no category browser, chips or filters.
   const [liveCategories, categoryOptions] = await Promise.all([
-    getActiveCategoriesWithCounts(categoryLanding ? Number.MAX_SAFE_INTEGER : 12),
-    getActiveCategoryOptions(),
+    compact && !categoryLanding
+      ? []
+      : getActiveCategoriesWithCounts(categoryLanding ? Number.MAX_SAFE_INTEGER : 12),
+    compact && !categoryLanding && !flatParams.category ? [] : getActiveCategoryOptions(),
   ]);
   const chipCategories = liveCategories.length > 0
     ? liveCategories.map((c) => ({ name: c.name, slug: c.slug }))

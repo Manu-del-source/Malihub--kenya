@@ -56,6 +56,26 @@ function ChristmasTrim({ mirrored = false }: { mirrored?: boolean }) {
   );
 }
 
+function NewYearTrim() {
+  return (
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 138 52" fill="none">
+      <g strokeLinecap="round">
+        {[0, 1].map((index) => (
+          <g key={index} transform={index ? "translate(83 33) scale(.68)" : "translate(32 24)"}
+            stroke={index ? "#90dbff" : "#ffda83"}>
+            {Array.from({ length: 12 }, (_, ray) => (
+              <path key={ray} transform={`rotate(${ray * 30})`}
+                d="M0 -5V-15 M0 -19v-1 M3 -8l1 -4" strokeWidth="1.6" />
+            ))}
+          </g>
+        ))}
+      </g>
+      <path fill="#fff1bb" d="M62 5l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM112 19l1.5 4.5L118 25l-4.5 1.5L112 31l-1.5-4.5L106 25l4.5-1.5zM52 35l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" />
+      <path stroke="#efb560" strokeWidth="2" d="M3 34l3-4m50-5 4 2m34-13 4-5m5 28 3 3m18-28 3 2" />
+    </svg>
+  );
+}
+
 export function SeasonalExperience() {
   const [setting, setSetting] = useState<Setting | null>(null);
 
@@ -109,12 +129,19 @@ export function SeasonalExperience() {
       </aside>
     );
   }
+  if (setting.season === "new-year") {
+    return (
+      <aside className="new-year-banner" aria-label="New Year at MaliHub">
+        <NewYearTrim />
+        <p className="font-display">{setting.message?.trim() || "Happy New Year from MaliHub"}</p>
+        <NewYearTrim />
+      </aside>
+    );
+  }
   const label = labels[setting.season];
-  const defaultMessage = setting.season === "new-year"
-      ? "Happy New Year from MaliHub"
-      : setting.season === "eid"
-        ? "Eid Mubarak from MaliHub"
-        : "Seasonal deals are live on MaliHub";
+  const defaultMessage = setting.season === "eid"
+    ? "Eid Mubarak from MaliHub"
+    : "Seasonal deals are live on MaliHub";
 
   return (
     <>

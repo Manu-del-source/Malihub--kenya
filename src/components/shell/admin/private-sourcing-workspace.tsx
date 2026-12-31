@@ -69,7 +69,7 @@ export function PrivateSourcingWorkspace() {
   const [error, setError] = useState("");
 
   const selectedSupplier = useMemo(() => suppliers.find((item) => item.id === selectedSupplierId) ?? null, [suppliers, selectedSupplierId]);
-  const selectedProduct = useMemo(() => products.find((item) => item.id === selectedProductId) ?? null, [products, selectedProductId]);
+  const selectedProduct = useMemo(() => products.find((item) => item.id === selectedProductId && item.supplierId === selectedSupplierId) ?? null, [products, selectedProductId, selectedSupplierId]);
 
   const loadSuppliers = useCallback(async () => {
     const result = await api<{ data: Supplier[] }>("/api/admin/suppliers?limit=50");
@@ -85,7 +85,7 @@ export function PrivateSourcingWorkspace() {
     setTotal(result.pagination.total);
     setTotalPages(result.pagination.totalPages);
     setProducts(result.data);
-    setSelectedProductId((current) => result.data.some((item) => item.id === current) ? current : result.data[0]?.id ?? "");
+    setSelectedProductId((current) => result.data.some((item) => item.id === current) ? current : "");
   }, [page, query, statusFilter]);
 
   useEffect(() => {
@@ -326,7 +326,7 @@ export function PrivateSourcingWorkspace() {
                   <td className="p-3 whitespace-nowrap">{money(product.costMinor)}</td>
                   <td className="p-3">{product.stockStatus} / {product.availableQuantity ?? "unknown"}</td>
                   <td className="p-3">{product.approvalStatus}</td>
-                  <td className="p-3"><button type="button" className="text-primary underline" onClick={() => setSelectedProductId(product.id)}>Review</button></td>
+                  <td className="p-3"><button type="button" className="text-primary underline" aria-haspopup="dialog" disabled={busy || product.supplierId !== selectedSupplierId} onClick={() => { setError(""); setNotice(""); setSelectedProductId(product.id); }}>Review</button></td>
                 </tr>)}</tbody>
               </table></div>
             )}
@@ -340,9 +340,21 @@ export function PrivateSourcingWorkspace() {
       )}
 
       {selectedProduct && (
-        <section className="rounded-2xl border border-border bg-card p-5">
+        <dialog
+          key={selectedProduct.id}
+          ref={(node) => { if (node && !node.open) node.showModal(); }}
+          aria-labelledby="review-title"
+          onCancel={(event) => { if (busy) event.preventDefault(); }}
+          onClose={() => setSelectedProductId("")}
+          className="fixed inset-0 m-auto max-h-[90dvh] w-[94vw] max-w-3xl overflow-y-auto rounded-2xl border border-border bg-card p-5 text-foreground backdrop:bg-black/60"
+        >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 id="review-title" className="font-semibold">Review product · {selectedSupplier?.name}</h2>
+            <button type="button" className={buttonClass} disabled={busy} onClick={(event) => event.currentTarget.closest("dialog")?.close()}>Close</button>
+          </div>
+          {(error || notice) && <p role="status" className="mb-3 rounded-lg bg-muted p-3 text-sm">{error || notice}</p>}
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2 className="font-display text-xl font-medium">{selectedProduct.title}</h2><p className="mt-1 text-xs text-muted-foreground">Supplier cost: {money(selectedProduct.costMinor)} · Supplier delivery: {money(selectedProduct.deliveryChargeMinor)}</p></div>
+            <div><h2 className="font-display text-xl font-medium">{selectedProduct.title}</h2><p className="mt-1 text-xs text-muted-foreground">Supplier cost: {money(selectedProduct.costMinor)} · Supplier delivery: {selectedProduct.deliveryChargeMinor == null ? "Unknown" : money(selectedProduct.deliveryChargeMinor)}</p></div>
             <span className="rounded-full bg-muted px-3 py-1 text-xs">{selectedProduct.approvalStatus}</span>
           </div>
           {selectedProduct.approvalStatus !== "APPROVED" && (
@@ -352,9 +364,9 @@ export function PrivateSourcingWorkspace() {
                 <p className="text-xs text-muted-foreground">Contact the shop and confirm the actual stock, purchase price and delivery charge. This is a dated snapshot, not a guarantee.</p>
                 <Field label="Stock status"><select name="stockStatus" className={inputClass}><option value="IN_STOCK">In stock</option><option value="LOW_STOCK">Low stock</option><option value="OUT_OF_STOCK">Out of stock</option><option value="UNKNOWN">Unknown</option></select></Field>
                 <div className="grid grid-cols-3 gap-2">
-                  <Field label="Qty confirmed"><input name="verifiedQuantity" type="number" min="0" defaultValue={selectedProduct.availableQuantity ?? 1} className={inputClass} /></Field>
-                  <Field label="Cost KES"><input name="verifiedCostKes" type="number" min="0" step="0.01" defaultValue={(selectedProduct.costMinor / 100).toFixed(2)} className={inputClass} /></Field>
-                  <Field label="Delivery KES"><input name="verifiedDeliveryKes" type="number" min="0" step="0.01" defaultValue={((selectedProduct.deliveryChargeMinor ?? 0) / 100).toFixed(2)} className={inputClass} /></Field>
+                  <Field label="Qty confirmed"><input name="verifiedQuantity" type="number" min="0" required defaultValue={selectedProduct.availableQuantity ?? ""} className={inputClass} /></Field>
+                  <Field label="Cost KES"><input name="verifiedCostKes" required type="number" min="0" step="0.01" defaultValue={(selectedProduct.costMinor / 100).toFixed(2)} className={inputClass} /></Field>
+                  <Field label="Delivery KES"><input name="verifiedDeliveryKes" type="number" min="0" step="0.01" required defaultValue={selectedProduct.deliveryChargeMinor == null ? "" : (selectedProduct.deliveryChargeMinor / 100).toFixed(2)} className={inputClass} /></Field>
                 </div>
                 <Field label="Supplier reference (optional)"><input name="sourceReference" className={inputClass} placeholder="Call / quote reference" /></Field>
                 <Field label="Verification note"><textarea name="verificationNote" required minLength={4} defaultValue="Stock, purchase price and delivery charge confirmed directly with supplier." className={inputClass} /></Field>
@@ -382,10 +394,10 @@ export function PrivateSourcingWorkspace() {
               <div className="sm:col-span-2 lg:col-span-3"><button className={buttonClass} disabled={busy}>Create draft listing</button></div>
             </form>
           )}
-        </section>
+        </dialog>
       )}
 
-      {(notice || error) && <div role="status" className={`rounded-xl border p-4 text-sm ${error ? "border-red-500/30 bg-red-500/5 text-red-300" : "border-primary/30 bg-primary/5 text-foreground"}`}>{error || notice}</div>}
+      {!selectedProduct && (notice || error) && <div role="status" className={`rounded-xl border p-4 text-sm ${error ? "border-red-500/30 bg-red-500/5 text-red-300" : "border-primary/30 bg-primary/5 text-foreground"}`}>{error || notice}</div>}
     </div>
   );
 }

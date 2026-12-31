@@ -20,6 +20,8 @@ import { storeSupplierListingCost } from "@/services/dropshipping-pricing-servic
 import { logAuditEvent } from "@/services/audit-service";
 
 const privateListingSchema = importSchema.extend({
+  // Zero is the existing SUPPLIER_STOCK sentinel for an unknown exact count.
+  quantity: z.number().int().min(0).max(9999).default(0),
   title: z.string().trim().min(5).max(120).optional(),
   description: z.string().trim().min(20).max(5000).optional(),
   images: boundedArray(z.array(listingImageSchema).max(MAX_SELLER_UPLOAD_IMAGES), MAX_SELLER_UPLOAD_IMAGES).optional(),
@@ -119,10 +121,12 @@ export async function POST(
       );
     }
 
-    if (source.availableQuantity !== null && parsed.data.quantity > source.availableQuantity) {
-      return NextResponse.json({ success: false, error: "Listing quantity exceeds the last confirmed supplier quantity." }, { status: 400 });
+    if (parsed.data.quantity > 0 && (source.availableQuantity == null || parsed.data.quantity > source.availableQuantity)) {
+      return NextResponse.json({ success: false, error: "Only a known quantity up to the confirmed supplier count can be listed. Leave quantity blank if unknown." }, { status: 400 });
     }
     const title = parsed.data.title ?? source.title;
+    const stockAvailability = availability.level === "AVAILABLE" ? "IN_STOCK"
+      : availability.level === "LIMITED" ? "LIMITED_STOCK" : "OUT_OF_STOCK";
     const { product, breakdown } = await prisma.$transaction(async (tx) => {
       const createdProduct = await tx.product.create({
         data: {
@@ -141,6 +145,9 @@ export async function POST(
           priceCents: parsed.data.priceCents,
           isNegotiable: false,
           condition: "NEW",
+          inventorySource: "SUPPLIER_STOCK",
+          stockAvailability,
+          stockConfirmedAt: stockAvailability === "OUT_OF_STOCK" ? null : source.stockVerifiedAt,
           quantity: parsed.data.quantity,
           contactPreference: "ANY",
           county: parsed.data.county,

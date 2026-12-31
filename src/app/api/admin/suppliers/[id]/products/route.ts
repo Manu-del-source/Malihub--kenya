@@ -128,6 +128,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json({ success: true, data }, { status: 201 });
   } catch (error) {
     if (isPrismaErrorCode(error, "P2002")) {
+      // Retrying an identical Watch message must not create another draft or
+      // overwrite its original quote. Other uniqueness conflicts remain errors.
+      if (!v.submitForReview && /^wa-[a-f0-9]{64}$/.test(v.externalProductId ?? "")) {
+        const existing = await prisma.supplierProduct.findFirst({
+          where: { supplierId, externalProductId: v.externalProductId, approvalStatus: "DRAFT", isActive: true, supplier: { isPrivate: true } },
+          select: { id: true, supplierId: true, approvalStatus: true },
+        }).catch(() => null);
+        if (existing) return NextResponse.json({ success: true, data: existing, alreadyExists: true });
+      }
       return NextResponse.json(
         { success: false, error: "This external product ID already exists for the supplier." },
         { status: 409 },

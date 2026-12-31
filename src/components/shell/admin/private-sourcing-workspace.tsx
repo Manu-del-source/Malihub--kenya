@@ -17,7 +17,7 @@ type SupplierProduct = {
   availableQuantity: number | null; approvalStatus: string; stockStatus: string;
   stockVerifiedAt: string | null; costVerifiedAt: string | null;
   deliveryChargeVerifiedAt: string | null; manualRefreshRequired: boolean;
-  sourceUrl: string | null; imageUrl: string | null;
+  externalProductId?: string | null; sourceUrl: string | null; imageUrl: string | null;
   supplier?: { name: string; status: string };
 };
 type Category = { id: string; name: string; slug: string };
@@ -51,6 +51,22 @@ function Field({ label, children, hint }: { label: string; children: React.React
 }
 const inputClass = "min-h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
 const buttonClass = "inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+
+function SupplierPhoto({ product, large = false }: { product: SupplierProduct; large?: boolean }) {
+  const [failed, setFailed] = useState("");
+  const url = product.imageUrl;
+  const size = large ? "mx-auto mb-4 h-56 w-full" : "float-left mr-3 h-14 w-14";
+  if (url && /^https:\/\//i.test(url) && failed !== url) {
+    // Supplier hosts vary, so load directly without forwarding the admin URL.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className={size + " rounded-lg bg-muted object-contain"} loading="lazy" referrerPolicy="no-referrer" src={url} alt={product.title} onError={() => setFailed(url)} />;
+  }
+  const key = product.externalProductId;
+  return <span className={size + " relative inline-flex items-center justify-center rounded-lg bg-muted text-center text-xs text-muted-foreground"}>
+    {url ? "Unavailable" : "No photo"}
+    {key && /^wa-[a-f0-9]{64}$/.test(key) && <span key={key} data-watch-photo={key} className="absolute inset-0 overflow-hidden rounded-lg" />}
+  </span>;
+}
 
 export function PrivateSourcingWorkspace() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -322,7 +338,7 @@ export function PrivateSourcingWorkspace() {
               <div className="overflow-x-auto"><table className="w-full text-left text-sm">
                 <thead className="text-xs text-muted-foreground"><tr><th className="p-3">Product</th><th className="p-3">Private cost</th><th className="p-3">Stock / Qty</th><th className="p-3">Status</th><th className="p-3">Action</th></tr></thead>
                 <tbody>{products.map(product => <tr key={product.id} className={`border-t border-border ${selectedProductId === product.id ? "bg-primary/5" : ""}`}>
-                  <td className="p-3 font-medium">{product.title}<p className="text-xs text-muted-foreground">{product.sku || "No SKU"}</p></td>
+                  <td className="p-3 font-medium"><SupplierPhoto product={product} />{product.title}<p className="text-xs text-muted-foreground">{product.sku || "No SKU"}</p></td>
                   <td className="p-3 whitespace-nowrap">{money(product.costMinor)}</td>
                   <td className="p-3">{product.stockStatus} / {product.availableQuantity ?? "unknown"}</td>
                   <td className="p-3">{product.approvalStatus}</td>
@@ -352,6 +368,7 @@ export function PrivateSourcingWorkspace() {
             <h2 id="review-title" className="font-semibold">Review product · {selectedSupplier?.name}</h2>
             <button type="button" className={buttonClass} disabled={busy} onClick={(event) => event.currentTarget.closest("dialog")?.close()}>Close</button>
           </div>
+          <SupplierPhoto product={selectedProduct} large />
           {(error || notice) && <p role="status" className="mb-3 rounded-lg bg-muted p-3 text-sm">{error || notice}</p>}
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2 className="font-display text-xl font-medium">{selectedProduct.title}</h2><p className="mt-1 text-xs text-muted-foreground">Supplier cost: {money(selectedProduct.costMinor)} · Supplier delivery: {selectedProduct.deliveryChargeMinor == null ? "Unknown" : money(selectedProduct.deliveryChargeMinor)}</p></div>

@@ -97,7 +97,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   }
   const parsed = termsSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: "Invalid supplier terms." }, { status: 400 });
+    return NextResponse.json({ success: false, error: "Invalid supplier terms.", fieldErrors: parsed.error.flatten().fieldErrors }, { status: 400 });
   }
   const { commercialTermsVerified, ...fields } = parsed.data;
   try {

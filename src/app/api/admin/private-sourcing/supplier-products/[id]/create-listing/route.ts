@@ -1,4 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { listingImageSchema } from "@/lib/validations/listing";
+import { MAX_SELLER_UPLOAD_IMAGES } from "@/lib/constants";
+import { boundedArray } from "@/lib/validations/bounded-array";
 import { NextResponse, type NextRequest } from "next/server";
 import { importSchema, uuidSchema } from "@/lib/validations/dropshipping";
 import { verifySameOrigin } from "@/lib/csrf";
@@ -14,6 +18,12 @@ import { classifySupplierAvailability } from "@/lib/dropshipping/availability";
 import { readDropshippingConfig } from "@/lib/dropshipping/config";
 import { storeSupplierListingCost } from "@/services/dropshipping-pricing-service";
 import { logAuditEvent } from "@/services/audit-service";
+
+const privateListingSchema = importSchema.extend({
+  title: z.string().trim().min(5).max(120).optional(),
+  description: z.string().trim().min(20).max(5000).optional(),
+  images: boundedArray(z.array(listingImageSchema).max(MAX_SELLER_UPLOAD_IMAGES), MAX_SELLER_UPLOAD_IMAGES).optional(),
+});
 
 /**
  * Creates a draft listing from an administrator's own private source.
@@ -32,7 +42,7 @@ export async function POST(
   const guard = await requireAdminActor();
   if (!guard.ok) return guard.response;
 
-  const parsed = importSchema.safeParse(await request.json().catch(() => null));
+  const parsed = privateListingSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "Invalid input", fieldErrors: parsed.error.flatten().fieldErrors },
@@ -109,6 +119,10 @@ export async function POST(
       );
     }
 
+    if (source.availableQuantity !== null && parsed.data.quantity > source.availableQuantity) {
+      return NextResponse.json({ success: false, error: "Listing quantity exceeds the last confirmed supplier quantity." }, { status: 400 });
+    }
+    const title = parsed.data.title ?? source.title;
     const { product, breakdown } = await prisma.$transaction(async (tx) => {
       const createdProduct = await tx.product.create({
         data: {
@@ -116,11 +130,14 @@ export async function POST(
           sellerId: seller.id,
           categoryId: category.id,
           supplierProductId: source.id,
-          title: source.title,
-          slug: `${slugify(source.title)}-${randomUUID().slice(0, 8)}`,
-          description: source.description?.trim()
+          title,
+          slug: `${slugify(title)}-${randomUUID().slice(0, 8)}`,
+          description: parsed.data.description ?? (source.description?.trim()
             ? `${source.description.trim()}\\n\\nAvailability is confirmed before fulfilment. Delivery estimates may vary.`
-            : "Availability is confirmed before fulfilment. Delivery estimates may vary.",
+            : "Availability is confirmed before fulfilment. Delivery estimates may vary."),
+          images: parsed.data.images?.length ? { create: parsed.data.images.map((image, index) => ({
+            url: image.url, cloudinaryId: image.cloudinaryId, sortOrder: index, isPrimary: index === 0,
+          })) } : undefined,
           priceCents: parsed.data.priceCents,
           isNegotiable: false,
           condition: "NEW",
@@ -165,7 +182,7 @@ export async function POST(
       data: product,
       pricing,
       availability,
-      message: "Created as a draft for your seller account. Add a product image and review the margin before publishing.",
+      message: "Created as a draft for your seller account. Review the product details, images and margin before publishing.",
     }, { status: 201 });
   } catch (error) {
     if (isPrismaErrorCode(error, "P2002")) {

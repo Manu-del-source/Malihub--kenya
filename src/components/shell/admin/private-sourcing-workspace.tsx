@@ -90,7 +90,7 @@ function ProductPreparation({ product, supplierApproved, categories, busy, onCre
   const [fulfilment, setFulfilment] = useState("0");
   const [county, setCounty] = useState("");
   const [town, setTown] = useState("");
-  const [quantity, setQuantity] = useState("1");
+  const [quantity, setQuantity] = useState("");
   const [quote, setQuote] = useState<{ signature: string; data: PricingBreakdown } | null>(null);
   const [quoteError, setQuoteError] = useState("");
   const [checking, setChecking] = useState(false);
@@ -120,7 +120,7 @@ function ProductPreparation({ product, supplierApproved, categories, busy, onCre
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!approved || !validPrice || !breakdown || busy) return;
-    await onCreate({ title, description, images, categorySlug: category, priceCents, sellerFulfilmentCostCents: fulfilmentCents, county, town, quantity: Number(quantity) });
+    await onCreate({ title, description, images, categorySlug: category, priceCents, sellerFulfilmentCostCents: fulfilmentCents, county, town, quantity: product.availableQuantity == null || quantity.trim() === "" ? 0 : Number(quantity) });
   }
   return (
     <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-border p-4">
@@ -177,7 +177,7 @@ function ProductPreparation({ product, supplierApproved, categories, busy, onCre
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="County"><select required className={inputClass} value={county} onChange={e => setCounty(e.target.value)}><option value="">Choose county</option>{KENYA_COUNTIES.map(item => <option key={item}>{item}</option>)}</select></Field>
         <Field label="Town / area"><input required minLength={2} maxLength={80} className={inputClass} value={town} onChange={e => setTown(e.target.value)} /></Field>
-        <Field label="Listing quantity"><input required type="number" min="1" max={Math.min(9999, product.availableQuantity ?? 9999)} className={inputClass} value={quantity} onChange={e => setQuantity(e.target.value)} /></Field>
+        <Field label="Listing quantity (optional)" hint={product.availableQuantity == null ? "Exact supplier quantity unknown; no stock count is required." : "Leave blank to list without an exact count."}><input type="number" min="1" max={Math.min(9999, product.availableQuantity ?? 9999)} disabled={product.availableQuantity == null} className={inputClass} value={product.availableQuantity == null ? "" : quantity} placeholder="Unknown" onChange={e => setQuantity(e.target.value)} /></Field>
       </div>
       {!approved && <p className="text-xs text-amber-300">Complete supplier and product verification below before creating a marketplace draft.</p>}
       {approved && !breakdown && <p className="text-xs text-muted-foreground">Calculate the current estimate before creating a marketplace draft.</p>}
@@ -306,8 +306,8 @@ export function PrivateSourcingWorkspace() {
       imageUrl: String(form.get("imageUrl") ?? ""),
       costMinor: kesInput(form.get("costKes")),
       currency: "KES",
-      deliveryChargeMinor: kesInput(form.get("deliveryKes")),
-      availableQuantity: Number(form.get("availableQuantity") || 0),
+      deliveryChargeMinor: String(form.get("deliveryKes") ?? "").trim() === "" ? null : kesInput(form.get("deliveryKes")),
+      availableQuantity: String(form.get("availableQuantity") ?? "").trim() === "" ? null : Number(form.get("availableQuantity")),
       submitForReview: selectedSupplier?.status === "APPROVED",
     };
     await runAction(async () => {
@@ -322,15 +322,17 @@ export function PrivateSourcingWorkspace() {
     const form = document.getElementById("verify-product-form") as HTMLFormElement | null;
     if (!form) return;
     const values = new FormData(form);
-    const stock = String(values.get("stockStatus") ?? "IN_STOCK");
+    const stock = String(values.get("stockStatus") ?? "UNKNOWN");
+    const quantity = String(values.get("verifiedQuantity") ?? "").trim();
+    const delivery = String(values.get("verifiedDeliveryKes") ?? "").trim();
     await runAction(async () => {
       await api(`/api/admin/supplier-products/${product.id}/verify`, {
         method: "POST",
         body: JSON.stringify({
           stockStatus: stock,
-          availableQuantity: Number(values.get("verifiedQuantity") || 0),
+          availableQuantity: quantity === "" ? null : Number(quantity),
           costMinor: kesInput(values.get("verifiedCostKes")),
-          deliveryChargeMinor: kesInput(values.get("verifiedDeliveryKes")),
+          deliveryChargeMinor: delivery === "" ? null : kesInput(delivery),
           method: "MANUAL",
           sourceReference: String(values.get("sourceReference") ?? ""),
           note: String(values.get("verificationNote") ?? "Stock and price manually confirmed with supplier."),
@@ -425,8 +427,8 @@ export function PrivateSourcingWorkspace() {
               <Field label="Image URL"><input name="imageUrl" type="url" className={inputClass} /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Purchase cost (KES)"><input name="costKes" type="number" min="0" step="0.01" required className={inputClass} /></Field>
-                <Field label="Supplier delivery (KES)"><input name="deliveryKes" type="number" min="0" step="0.01" defaultValue="0" required className={inputClass} /></Field>
-                <Field label="Available quantity"><input name="availableQuantity" type="number" min="0" defaultValue="1" required className={inputClass} /></Field>
+                <Field label="Supplier delivery (KES)" hint="Leave blank if unknown"><input name="deliveryKes" type="number" min="0" step="0.01" className={inputClass} /></Field>
+                <Field label="Available quantity (optional)"><input name="availableQuantity" type="number" min="0" max="10000000" step="1" placeholder="Unknown" className={inputClass} /></Field>
               </div>
               <button className={buttonClass} disabled={busy || !["PENDING", "APPROVED"].includes(selectedSupplier.status)}>{selectedSupplier.status === "APPROVED" ? "Submit product for review" : "Save private draft"}</button>
               {selectedSupplier.status !== "APPROVED" && <p className="text-xs text-amber-300">Pending suppliers can receive private drafts. Approval is required before commercial use.</p>}
@@ -490,20 +492,20 @@ export function PrivateSourcingWorkspace() {
               <form id="verify-product-form" className="space-y-3" onSubmit={(event) => { event.preventDefault(); void verifyProduct(selectedProduct); }}>
                 <h3 className="text-sm font-semibold">Manual supplier verification</h3>
                 <p className="text-xs text-muted-foreground">Contact the shop and confirm the actual stock, purchase price and delivery charge. This is a dated snapshot, not a guarantee.</p>
-                <Field label="Stock status"><select name="stockStatus" className={inputClass}><option value="IN_STOCK">In stock</option><option value="LOW_STOCK">Low stock</option><option value="OUT_OF_STOCK">Out of stock</option><option value="UNKNOWN">Unknown</option></select></Field>
+                <Field label="Stock status"><select name="stockStatus" defaultValue={selectedProduct.stockStatus} className={inputClass}><option value="UNKNOWN">Not confirmed yet</option><option value="IN_STOCK">Confirmed in stock</option><option value="LOW_STOCK">Confirmed low stock</option><option value="OUT_OF_STOCK">Confirmed out of stock</option><option value="DISCONTINUED">Discontinued</option></select></Field>
                 <div className="grid grid-cols-3 gap-2">
-                  <Field label="Qty confirmed"><input name="verifiedQuantity" type="number" min="0" required defaultValue={selectedProduct.availableQuantity ?? ""} className={inputClass} /></Field>
+                  <Field label="Qty (optional)" hint="Blank = unknown"><input name="verifiedQuantity" type="number" min="0" max="10000000" step="1" placeholder="Unknown" defaultValue={selectedProduct.availableQuantity ?? ""} className={inputClass} /></Field>
                   <Field label="Cost KES"><input name="verifiedCostKes" required type="number" min="0" step="0.01" defaultValue={(selectedProduct.costMinor / 100).toFixed(2)} className={inputClass} /></Field>
-                  <Field label="Delivery KES"><input name="verifiedDeliveryKes" type="number" min="0" step="0.01" required defaultValue={selectedProduct.deliveryChargeMinor == null ? "" : (selectedProduct.deliveryChargeMinor / 100).toFixed(2)} className={inputClass} /></Field>
+                  <Field label="Delivery KES" hint="Blank if unknown; 0 only if confirmed free"><input name="verifiedDeliveryKes" type="number" min="0" step="0.01" placeholder="Unknown" defaultValue={selectedProduct.deliveryChargeMinor == null ? "" : (selectedProduct.deliveryChargeMinor / 100).toFixed(2)} className={inputClass} /></Field>
                 </div>
                 <Field label="Supplier reference (optional)"><input name="sourceReference" className={inputClass} placeholder="Call / quote reference" /></Field>
-                <Field label="Verification note"><textarea name="verificationNote" required minLength={4} defaultValue="Stock, purchase price and delivery charge confirmed directly with supplier." className={inputClass} /></Field>
+                <Field label="Verification note"><textarea name="verificationNote" required minLength={4} placeholder="Record what the supplier actually confirmed." className={inputClass} /></Field>
                 <button className={buttonClass} disabled={busy}>Save verification snapshot</button>
               </form>
               <div className="rounded-xl bg-muted/50 p-4">
                 <h3 className="text-sm font-semibold">Approval requirements</h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-                  <li>Supplier must be approved.</li><li>Stock must be manually checked and dated.</li><li>Purchase cost must be confirmed.</li><li>Delivery charge must be recorded, including zero if collection is free.</li>
+                  <li>Supplier must be approved.</li><li>Availability must be confirmed; exact quantity can be unknown.</li><li>Purchase cost must be confirmed.</li><li>Delivery charge must be recorded, including zero if collection is free.</li>
                 </ul>
                 <p className="mt-3 text-xs">Current status: stock {selectedProduct.stockVerifiedAt ? "verified" : "not verified"}, cost {selectedProduct.costVerifiedAt ? "verified" : "not verified"}, delivery {selectedProduct.deliveryChargeVerifiedAt ? "verified" : "not verified"}.</p>
                 <button type="button" className={buttonClass + " mt-4"} disabled={busy || !selectedProduct.stockVerifiedAt || !selectedProduct.costVerifiedAt || !selectedProduct.deliveryChargeVerifiedAt || selectedSupplier?.status !== "APPROVED"} onClick={() => void approveProduct(selectedProduct)}>Approve supplier product</button>

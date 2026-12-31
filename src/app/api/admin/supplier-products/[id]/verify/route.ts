@@ -34,6 +34,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     );
   }
   const v = parsed.data;
+  if (["IN_STOCK", "LOW_STOCK"].includes(v.stockStatus) && v.availableQuantity === 0) {
+    return NextResponse.json({ success: false, error: "Confirmed in-stock availability cannot have a zero quantity. Leave quantity blank if the exact count is unknown." }, { status: 400 });
+  }
 
   try {
     const product = await prisma.supplierProduct.findUnique({
@@ -85,12 +88,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
           costMinor: v.costMinor,
           deliveryChargeMinor: v.deliveryChargeMinor,
           stockStatus: v.stockStatus,
-          stockVerifiedAt: now,
+          stockVerifiedAt: v.stockStatus === "UNKNOWN" ? null : now,
           verificationMethod: v.method,
           costStatus: "CONFIRMED",
           costVerifiedAt: now,
           deliveryChargeVerifiedAt: v.deliveryChargeMinor !== null ? now : null,
-          manualRefreshRequired: false,
+          manualRefreshRequired: v.stockStatus === "UNKNOWN" || v.deliveryChargeMinor === null,
           lastVerificationNote: v.note,
           lastSyncedAt: now,
         },

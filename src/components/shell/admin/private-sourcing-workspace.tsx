@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KENYA_COUNTIES } from "@/lib/constants";
+import { ImageUploadGrid } from "@/components/marketplace/image-upload-grid";
+import type { ListingInput } from "@/lib/validations/listing";
+import type { PricingBreakdown } from "@/lib/dropshipping/pricing";
 
 type Supplier = {
   id: string; name: string; slug: string; status: string; isPrivate: boolean;
@@ -68,6 +71,122 @@ function SupplierPhoto({ product, large = false }: { product: SupplierProduct; l
   </span>;
 }
 
+type PreparationInput = {
+  title: string; description: string; images: ListingInput["images"];
+  categorySlug: string; priceCents: number; sellerFulfilmentCostCents: number;
+  county: string; town: string; quantity: number;
+};
+
+function ProductPreparation({ product, supplierApproved, categories, busy, onCreate }: {
+  product: SupplierProduct; supplierApproved: boolean; categories: Category[]; busy: boolean;
+  onCreate: (body: PreparationInput) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(product.title.slice(0, 120));
+  // Supplier captions can contain confidential prices or references. Do not copy them into buyer-facing descriptions.
+  const [description, setDescription] = useState("");
+  const [images, setImages] = useState<ListingInput["images"]>([]);
+  const [category, setCategory] = useState("");
+  const [price, setPrice] = useState("");
+  const [fulfilment, setFulfilment] = useState("0");
+  const [county, setCounty] = useState("");
+  const [town, setTown] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [quote, setQuote] = useState<{ signature: string; data: PricingBreakdown } | null>(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const priceCents = kesInput(price);
+  const fulfilmentCents = kesInput(fulfilment);
+  const validPrice = product.currency === "KES" && price.trim() !== "" && fulfilment.trim() !== "" &&
+    Number.isFinite(Number(price)) && Number(price) >= 1 && priceCents <= 2_000_000_000 &&
+    Number.isFinite(Number(fulfilment)) && Number(fulfilment) >= 0 && fulfilmentCents <= 2_000_000_000;
+  const signature = JSON.stringify([product.id, product.costMinor, product.deliveryChargeMinor, product.costVerifiedAt,
+    product.deliveryChargeVerifiedAt, product.approvalStatus, supplierApproved, category, priceCents, fulfilmentCents]);
+  const breakdown = validPrice && quote?.signature === signature ? quote.data : null;
+  const preliminary = priceCents - product.costMinor - (product.deliveryChargeMinor ?? 0) - fulfilmentCents;
+  const approved = supplierApproved && product.approvalStatus === "APPROVED";
+  const canPreview = validPrice && Boolean(category) && ["DRAFT", "PENDING_REVIEW", "APPROVED"].includes(product.approvalStatus);
+  async function estimate() {
+    if (!canPreview) return;
+    setChecking(true); setQuoteError(""); setQuote(null);
+    try {
+      const result = await api<{ data: PricingBreakdown }>(
+        `/api/admin/private-sourcing/supplier-products/${product.id}/pricing-preview`,
+        { method: "POST", body: JSON.stringify({ categorySlug: category, priceCents, sellerFulfilmentCostCents: fulfilmentCents }) },
+      );
+      setQuote({ signature, data: result.data });
+    } catch (reason) { setQuoteError(reason instanceof Error ? reason.message : "Unable to estimate pricing."); }
+    finally { setChecking(false); }
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!approved || !validPrice || !breakdown || busy) return;
+    await onCreate({ title, description, images, categorySlug: category, priceCents, sellerFulfilmentCostCents: fulfilmentCents, county, town, quantity: Number(quantity) });
+  }
+  return (
+    <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-border p-4">
+      <div><h3 className="font-display text-lg font-medium">Prepare marketplace listing</h3><p className="text-xs text-muted-foreground">Edit buyer-facing details separately from the private quote. Nothing is published here.</p></div>
+      {product.description && <details className="rounded-lg bg-muted/50 p-3"><summary className="cursor-pointer text-xs font-medium">Original private supplier caption</summary><p className="mt-2 whitespace-pre-wrap text-xs">{product.description}</p></details>}
+      <Field label="Customer-facing title"><input required minLength={5} maxLength={120} className={inputClass} value={title} onChange={e => setTitle(e.target.value)} /></Field>
+      <Field label="Customer-facing description" hint="Use verified specifications; exclude supplier prices and contact information."><textarea required minLength={20} maxLength={5000} className={inputClass + " min-h-24"} value={description} onChange={e => setDescription(e.target.value)} /></Field>
+      <section className="space-y-2">
+        <h4 className="text-sm font-semibold">Listing photos</h4>
+        <p className="text-xs text-muted-foreground">Use authorized photos of the exact product. To use the local Watch photo editor, download your edited image from the supplier preview above, then upload here. Packaging photos are not a substitute for accurate product photos.</p>
+        <ImageUploadGrid images={images} productTitle={title} onChange={setImages} />
+        <p className="text-xs text-muted-foreground">Uploads use the existing MaliHub image service. Photos and text are attached when you create the draft; keep the editor open until then.</p>
+      </section>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Category"><select required className={inputClass} value={category} onChange={e => setCategory(e.target.value)}><option value="">Choose category</option>{categories.map(item => <option value={item.slug} key={item.id}>{item.name}</option>)}</select></Field>
+        <Field label="Selling price per unit (KES)"><input required type="number" min="1" max="20000000" step="0.01" className={inputClass} value={price} onChange={e => setPrice(e.target.value)} /></Field>
+        <Field label="Your fulfilment cost per unit (KES)" hint="Include packaging or delivery costs you pay; do not count supplier delivery twice."><input required type="number" min="0" max="20000000" step="0.01" className={inputClass} value={fulfilment} onChange={e => setFulfilment(e.target.value)} /></Field>
+        <div className="flex items-end"><button type="button" className={buttonClass} disabled={!canPreview || busy || checking} onClick={() => void estimate()}>{checking ? "Calculating…" : "Calculate estimated profit"}</button></div>
+      </div>
+      <section className="rounded-xl bg-muted/50 p-4 space-y-2" aria-live="polite">
+        <h4 className="text-sm font-semibold">Per-unit pricing breakdown</h4>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+          <dt>Supplier purchase cost</dt><dd className="text-right">{product.currency === "KES" ? money(product.costMinor) : product.currency + " " + product.costMinor / 100}</dd>
+          <dt>Supplier delivery</dt><dd className="text-right">{product.deliveryChargeMinor == null ? "Unknown" : product.currency === "KES" ? money(product.deliveryChargeMinor) : product.currency + " " + product.deliveryChargeMinor / 100}</dd>
+          <dt>Your fulfilment cost</dt><dd className="text-right">{validPrice ? money(fulfilmentCents) : "—"}</dd>
+          {breakdown && <>
+            <dt>Platform commission</dt><dd className="text-right">{money(breakdown.platformFeeCents)}</dd>
+            <dt>Payment fees</dt><dd className="text-right">{money(breakdown.paymentFeeCents)}</dd>
+            <dt>Configured tax estimate</dt><dd className="text-right">{money(breakdown.taxCents)}</dd>
+            <dt>Total estimated cost</dt><dd className="text-right">{money(breakdown.estimatedCostCents)}</dd>
+          </>}
+        </dl>
+        {validPrice && <div className="border-t border-border pt-3">
+          <p className="text-xs">{breakdown ? "Estimated profit after configured charges" : "Preliminary surplus before fees and tax"}</p>
+          <p className={"text-2xl font-semibold " + ((breakdown?.estimatedGrossProfitCents ?? preliminary) < 0 ? "text-red-400" : "text-foreground")}>{money(breakdown?.estimatedGrossProfitCents ?? preliminary)}</p>
+          {breakdown && <p className="text-sm">Estimated margin: {(breakdown.marginBps / 100).toFixed(2)}%</p>}
+        </div>}
+        {product.deliveryChargeMinor == null && <p className="text-xs text-amber-300">Delivery is unknown and treated as zero in the calculation. Actual profit may be lower.</p>}
+        {!product.costVerifiedAt && <p className="text-xs text-amber-300">Confirm that this quote is a per-unit purchase cost, not a carton price.</p>}
+        {breakdown && <ul className="list-disc pl-4 text-xs text-muted-foreground">{breakdown.warnings.filter(w => w !== "private_source_preview_only").map(w => <li key={w}>{w.replaceAll("_", " ")}</li>)}</ul>}
+        {quoteError && <p role="alert" className="text-xs text-red-400">{quoteError}</p>}
+        <p className="text-xs text-muted-foreground">Estimates only. Returns, overheads, changing costs and unconfigured charges can reduce actual earnings. Recalculate after editing your price, category or costs.</p>
+      </section>
+      <section className="rounded-xl border border-border p-3">
+        <h4 className="mb-2 text-xs font-medium text-muted-foreground">Customer preview</h4>
+        {images[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={images[0].url} alt={title} className="h-44 w-full rounded-lg bg-muted object-contain" />
+        ) : <div className="flex h-24 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">No listing photo yet</div>}
+        <p className="mt-2 font-semibold">{title || "Product title"}</p>
+        <p className="text-lg font-semibold">{validPrice ? money(priceCents) : "Set selling price"}</p>
+        {description && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{description}</p>}
+      </section>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="County"><select required className={inputClass} value={county} onChange={e => setCounty(e.target.value)}><option value="">Choose county</option>{KENYA_COUNTIES.map(item => <option key={item}>{item}</option>)}</select></Field>
+        <Field label="Town / area"><input required minLength={2} maxLength={80} className={inputClass} value={town} onChange={e => setTown(e.target.value)} /></Field>
+        <Field label="Listing quantity"><input required type="number" min="1" max={Math.min(9999, product.availableQuantity ?? 9999)} className={inputClass} value={quantity} onChange={e => setQuantity(e.target.value)} /></Field>
+      </div>
+      {!approved && <p className="text-xs text-amber-300">Complete supplier and product verification below before creating a marketplace draft.</p>}
+      {approved && !breakdown && <p className="text-xs text-muted-foreground">Calculate the current estimate before creating a marketplace draft.</p>}
+      <button className={buttonClass} disabled={!approved || !breakdown || busy || checking}>Create draft listing</button>
+      <p className="text-xs text-muted-foreground">After creating the draft, review it in the seller dashboard before publication. Closing this editor discards unsaved preparation fields.</p>
+    </form>
+  );
+}
+
 export function PrivateSourcingWorkspace() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<SupplierProduct[]>([]);
@@ -117,7 +236,7 @@ export function PrivateSourcingWorkspace() {
 
   async function runAction(action: () => Promise<void>, success: string) {
     setBusy(true); setError(""); setNotice("");
-    try { await action(); setNotice(success); }
+    try { await action(); setNotice(current => current || success); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "The action could not be completed."); }
     finally { setBusy(false); }
   }
@@ -231,26 +350,17 @@ export function PrivateSourcingWorkspace() {
     }, "Supplier product approved. You can now create your own draft marketplace listing.");
   }
 
-  async function createListing(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function createListing(body: PreparationInput) {
     if (!selectedProduct) return;
-    const form = new FormData(event.currentTarget);
-    const body = {
-      categorySlug: String(form.get("categorySlug") ?? ""),
-      priceCents: kesInput(form.get("retailPriceKes")),
-      county: String(form.get("county") ?? ""),
-      town: String(form.get("town") ?? ""),
-      quantity: Number(form.get("listingQuantity") || 1),
-      sellerFulfilmentCostCents: kesInput(form.get("sellerFulfilmentCostKes")),
-    };
     await runAction(async () => {
       const result = await api<{ data: { id: string; title: string; status: string }; pricing?: { estimatedGrossProfitCents: number; marginBps: number; warnings: string[] }; message: string }>(
         `/api/admin/private-sourcing/supplier-products/${selectedProduct.id}/create-listing`,
         { method: "POST", body: JSON.stringify(body) },
       );
       await loadProducts(selectedSupplierId);
+      setSelectedProductId("");
       setNotice(`${result.message} Estimated gross profit: ${money(result.pricing?.estimatedGrossProfitCents)}.`);
-    }, "Draft listing created.");
+    }, "Draft listing created. Review it in the seller dashboard before publishing.");
   }
 
   return (
@@ -374,6 +484,7 @@ export function PrivateSourcingWorkspace() {
             <div><h2 className="font-display text-xl font-medium">{selectedProduct.title}</h2><p className="mt-1 text-xs text-muted-foreground">Supplier cost: {money(selectedProduct.costMinor)} · Supplier delivery: {selectedProduct.deliveryChargeMinor == null ? "Unknown" : money(selectedProduct.deliveryChargeMinor)}</p></div>
             <span className="rounded-full bg-muted px-3 py-1 text-xs">{selectedProduct.approvalStatus}</span>
           </div>
+          <ProductPreparation key={selectedProduct.id} product={selectedProduct} supplierApproved={selectedSupplier?.status === "APPROVED"} categories={categories} busy={busy} onCreate={createListing} />
           {selectedProduct.approvalStatus !== "APPROVED" && (
             <div className="mt-5 grid gap-5 lg:grid-cols-2">
               <form id="verify-product-form" className="space-y-3" onSubmit={(event) => { event.preventDefault(); void verifyProduct(selectedProduct); }}>
@@ -398,18 +509,6 @@ export function PrivateSourcingWorkspace() {
                 <button type="button" className={buttonClass + " mt-4"} disabled={busy || !selectedProduct.stockVerifiedAt || !selectedProduct.costVerifiedAt || !selectedProduct.deliveryChargeVerifiedAt || selectedSupplier?.status !== "APPROVED"} onClick={() => void approveProduct(selectedProduct)}>Approve supplier product</button>
               </div>
             </div>
-          )}
-          {selectedProduct.approvalStatus === "APPROVED" && (
-            <form onSubmit={createListing} className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="sm:col-span-2 lg:col-span-3"><h3 className="text-sm font-semibold">Create your MaliHub listing</h3><p className="mt-1 text-xs text-muted-foreground">The listing is created as a draft. Add/review images and publish it from your seller dashboard.</p></div>
-              <Field label="Category"><select name="categorySlug" required className={inputClass}><option value="">Choose category</option>{categories.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}</select></Field>
-              <Field label="Your selling price (KES)"><input name="retailPriceKes" type="number" min="1" step="0.01" required className={inputClass} /></Field>
-              <Field label="Your fulfilment cost (KES)"><input name="sellerFulfilmentCostKes" type="number" min="0" step="0.01" defaultValue="0" className={inputClass} /></Field>
-              <Field label="County"><select name="county" required className={inputClass}><option value="">Choose county</option>{KENYA_COUNTIES.map((county) => <option key={county} value={county}>{county}</option>)}</select></Field>
-              <Field label="Town / area"><input name="town" required minLength={2} className={inputClass} placeholder="e.g. Eldoret" /></Field>
-              <Field label="Listing quantity"><input name="listingQuantity" type="number" min="1" max="9999" defaultValue="1" required className={inputClass} /></Field>
-              <div className="sm:col-span-2 lg:col-span-3"><button className={buttonClass} disabled={busy}>Create draft listing</button></div>
-            </form>
           )}
         </dialog>
       )}

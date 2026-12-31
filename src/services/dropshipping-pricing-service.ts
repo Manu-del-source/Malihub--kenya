@@ -70,14 +70,16 @@ export async function computeSupplierPricing(
     retailPriceCents: number;
     sellerFulfilmentCostCents?: number;
     now?: Date;
+    /** Only the admin-only private sourcing preview route may enable this. */
+    privateAdminPreview?: boolean;
   },
 ): Promise<PricingComputation> {
   const supplierProduct = (await db.supplierProduct.findFirst({
     where: {
       id: params.supplierProductId,
       isActive: true,
-      approvalStatus: "APPROVED",
-      supplier: { status: "APPROVED" },
+      approvalStatus: params.privateAdminPreview ? { in: ["DRAFT", "PENDING_REVIEW", "APPROVED"] } : "APPROVED",
+      supplier: params.privateAdminPreview ? { isPrivate: true, status: { in: ["PENDING", "APPROVED"] } } : { status: "APPROVED" },
     },
     select: {
       id: true,
@@ -106,8 +108,9 @@ export async function computeSupplierPricing(
     deliveryChargeVerified: supplierProduct.deliveryChargeVerifiedAt !== null,
     feeConfigVerified: config.feeConfigVerified,
     configVersion: config.configVersion,
-    configWarnings: config.warnings,
+    configWarnings: params.privateAdminPreview ? [...config.warnings, "private_source_preview_only"] : config.warnings,
   });
+  if (params.privateAdminPreview) breakdown.isEstimate = true;
   return { breakdown, commission, config, supplierCost: supplierProduct };
 }
 

@@ -64,6 +64,10 @@ const matchesWhere = (row: Row, where: Row = {}) => {
       if (!String(row[key] ?? "").toLowerCase().includes(needle)) return false;
       continue;
     }
+    if (value && typeof value === "object" && "in" in value) {
+      if (!(value as { in: unknown[] }).in.includes(row[key])) return false;
+      continue;
+    }
     if (value && typeof value === "object" && "not" in value) {
       if (row[key] === (value as Row).not) return false;
       continue;
@@ -145,6 +149,9 @@ const prisma = {
     },
     async create({ data }: { data: Row }) {
       const row = { id: randomUUID(), createdAt: new Date(), updatedAt: new Date(), ...data };
+      if (data.externalProductId && [...rows.supplierProducts.values()].some(r => r.supplierId === data.supplierId && r.externalProductId === data.externalProductId)) {
+        throw Object.assign(new Error("duplicate supplier product"), { code: "P2002" });
+      }
       rows.supplierProducts.set(String(row.id), row);
       return row;
     },
@@ -192,6 +199,9 @@ const prisma = {
     },
   },
   category: {
+    async findFirst({ where }: { where: Row }) {
+      return [...rows.categories.values()].find(r => matchesWhere(r, where)) ?? null;
+    },
     async findUnique({ where }: { where: Row }) {
       return [...rows.categories.values()].find((r) => r.slug === where.slug) ?? null;
     },
@@ -252,6 +262,8 @@ let adminProductDecision: typeof import("@/app/api/admin/supplier-products/[id]/
 let adminVerify: typeof import("@/app/api/admin/supplier-products/[id]/verify/route");
 let sellerCatalog: typeof import("@/app/api/seller/supplier-products/route");
 let sellerPricing: typeof import("@/app/api/seller/supplier-products/[id]/pricing-preview/route");
+let privatePricing: typeof import("@/app/api/admin/private-sourcing/supplier-products/[id]/pricing-preview/route");
+let privateCreate: typeof import("@/app/api/admin/private-sourcing/supplier-products/[id]/create-listing/route");
 
 const ADMIN_USER = { id: randomUUID(), email: "admin@malihub.test", role: "ADMIN", isActive: true, isBanned: false };
 const BUYER_USER = { id: randomUUID(), email: "buyer@malihub.test", role: "BUYER", isActive: true, isBanned: false };
@@ -327,6 +339,8 @@ before(async () => {
   adminVerify = await import("@/app/api/admin/supplier-products/[id]/verify/route");
   sellerCatalog = await import("@/app/api/seller/supplier-products/route");
   sellerPricing = await import("@/app/api/seller/supplier-products/[id]/pricing-preview/route");
+  privatePricing = await import("@/app/api/admin/private-sourcing/supplier-products/[id]/pricing-preview/route");
+  privateCreate = await import("@/app/api/admin/private-sourcing/supplier-products/[id]/create-listing/route");
 });
 
 beforeEach(reset);
@@ -597,4 +611,78 @@ describe("seller pricing preview confidentiality", () => {
     assert.equal(json.data.marginBps, 3070);
     assert.equal(typeof json.data.isEstimate, "boolean");
   });
+});
+
+describe("private supplier product preparation", () => {
+  it("estimates pending private quotes using configured fees without changing the quote or publishing", async () => {
+    const supplierId = randomUUID(), id = randomUUID();
+    rows.suppliers.set(supplierId, { id: supplierId, status: "PENDING", isPrivate: true });
+    rows.supplierProducts.set(id, { id, supplierId, approvalStatus: "DRAFT", isActive: true, costMinor: 420000, currency: "KES", deliveryChargeMinor: 10000, costStatus: "ESTIMATED" });
+    rows.categories.set("cat-1", { id: "cat-1", slug: "kitchen", isActive: true });
+    rows.commissionRules.push({ id: "rule-1", scope: "DEFAULT", type: "PERCENTAGE", percentageBps: 500, isActive: true });
+    rows.sellers.set("admin-seller", { id: "admin-seller", userId: ADMIN_USER.id, verificationStatus: "VERIFIED" });
+    rows.sellers.set("seller-1", { id: "seller-1", userId: SELLER_USER.id, verificationStatus: "VERIFIED" });
+    const path = `/api/admin/private-sourcing/supplier-products/${id}/pricing-preview`;
+    const body = { categorySlug: "kitchen", priceCents: 525000, sellerFulfilmentCostCents: 5000 };
+    sessionUser = SELLER_USER;
+    assert.equal((await privatePricing.POST(req("POST", path, body), params(id))).status, 403);
+    sessionUser = ADMIN_USER;
+    assert.equal((await privatePricing.POST(req("POST", path, body, true), params(id))).status, 403);
+    const res = await privatePricing.POST(req("POST", path, body), params(id));
+    assert.equal(res.status, 200);
+    const { data } = await res.json();
+    assert.equal(data.estimatedGrossProfitCents, 55875); // 525000 - 420000 - 10000 - 5000 - 26250 - 7875
+    assert.equal(data.isEstimate, true);
+    assert.equal(rows.supplierProducts.get(id)?.approvalStatus, "DRAFT");
+    assert.equal(rows.products.size, 0);
+    rows.suppliers.get(supplierId)!.isPrivate = false;
+    assert.equal((await privatePricing.POST(req("POST", path, body), params(id))).status, 404);
+  });
+
+  it("reuses an existing active private Watch draft without replacing the original quote", async () => {
+    sessionUser = ADMIN_USER;
+    const supplierId = randomUUID();
+    rows.suppliers.set(supplierId, { id: supplierId, status: "PENDING", isPrivate: true });
+    const path = `/api/admin/suppliers/${supplierId}/products`;
+    const body = { title: "Silver Crest Air Fryer", costMinor: 420000, currency: "KES", externalProductId: "wa-" + "a".repeat(64), submitForReview: false };
+    const first = await adminSupplierProducts.POST(req("POST", path, body), params(supplierId));
+    assert.equal(first.status, 201);
+    const { data } = await first.json();
+    const repeat = await adminSupplierProducts.POST(req("POST", path, { ...body, costMinor: 450000 }), params(supplierId));
+    assert.equal(repeat.status, 200);
+    const repeated = await repeat.json();
+    assert.equal(repeated.data.id, data.id);
+    assert.equal(repeated.alreadyExists, true);
+    assert.equal(rows.supplierProducts.size, 1);
+    assert.equal(rows.supplierProducts.get(data.id)?.costMinor, 420000);
+  });
+});
+
+it("creates only an approved private-source draft with separately prepared public details", async () => {
+  sessionUser = ADMIN_USER;
+  const supplierId = randomUUID(), id = randomUUID();
+  rows.suppliers.set(supplierId, { id: supplierId, status: "APPROVED", isPrivate: true });
+  rows.supplierProducts.set(id, {
+    id, supplierId, approvalStatus: "DRAFT", isActive: true, costMinor: 420000, currency: "KES",
+    deliveryChargeMinor: 0, costStatus: "CONFIRMED", deliveryChargeVerifiedAt: new Date(),
+    stockVerifiedAt: new Date(), stockStatus: "IN_STOCK", availableQuantity: 10,
+    title: "Supplier raw name", description: "Private supplier price and carton details",
+  });
+  rows.categories.set("cat-1", { id: "cat-1", slug: "kitchen", isActive: true });
+  rows.sellers.set("admin-seller", { id: "admin-seller", userId: ADMIN_USER.id, verificationStatus: "VERIFIED" });
+  const path = `/api/admin/private-sourcing/supplier-products/${id}/create-listing`;
+  const body = { categorySlug: "kitchen", priceCents: 525000, sellerFulfilmentCostCents: 0, county: "Nairobi", town: "Nairobi", quantity: 1, title: "Silver Crest 6L Air Fryer", description: "A six litre air fryer, model and specifications confirmed.", images: [] };
+  assert.equal((await privateCreate.POST(req("POST", path, body), params(id))).status, 404);
+  assert.equal(rows.products.size, 0);
+  rows.supplierProducts.get(id)!.approvalStatus = "APPROVED";
+  assert.equal((await privateCreate.POST(req("POST", path, { ...body, quantity: 11 }), params(id))).status, 400);
+  const result = await privateCreate.POST(req("POST", path, body), params(id));
+  assert.equal(result.status, 201);
+  const { data } = await result.json();
+  assert.equal(data.status, "DRAFT");
+  const saved = rows.products.get(data.id)!;
+  assert.equal(saved.title, body.title);
+  assert.equal(saved.description, body.description);
+  assert.equal(saved.publishedAt, null);
+  assert.equal(rows.supplierProducts.get(id)?.title, "Supplier raw name");
 });

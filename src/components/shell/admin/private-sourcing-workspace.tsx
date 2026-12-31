@@ -55,6 +55,12 @@ const buttonClass = "inline-flex min-h-10 items-center justify-center rounded-lg
 export function PrivateSourcingWorkspace() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<SupplierProduct[]>([]);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [showAdd, setShowAdd] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [selectedProductId, setSelectedProductId] = useState("");
@@ -74,10 +80,13 @@ export function PrivateSourcingWorkspace() {
 
   const loadProducts = useCallback(async (supplierId: string) => {
     if (!supplierId) { setProducts([]); setSelectedProductId(""); return; }
-    const result = await api<{ data: SupplierProduct[] }>(`/api/admin/supplier-products?supplierId=${encodeURIComponent(supplierId)}&limit=50`);
+    const params = new URLSearchParams({ supplierId, limit: "20", page: String(page), q: query, status: statusFilter });
+    const result = await api<{ data: SupplierProduct[]; pagination: { total: number; totalPages: number } }>(`/api/admin/supplier-products?${params}`);
+    setTotal(result.pagination.total);
+    setTotalPages(result.pagination.totalPages);
     setProducts(result.data);
     setSelectedProductId((current) => result.data.some((item) => item.id === current) ? current : result.data[0]?.id ?? "");
-  }, []);
+  }, [page, query, statusFilter]);
 
   useEffect(() => {
     void Promise.all([
@@ -259,7 +268,7 @@ export function PrivateSourcingWorkspace() {
         <h2 className="font-display text-xl font-medium">Your private suppliers</h2>
         {suppliers.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No private suppliers registered yet.</p> : (
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {suppliers.map((supplier) => <button key={supplier.id} type="button" onClick={() => setSelectedSupplierId(supplier.id)} className={`rounded-xl border p-4 text-left transition ${selectedSupplierId === supplier.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}>
+            {suppliers.map((supplier) => <button key={supplier.id} type="button" onClick={() => { setPage(1); setSelectedSupplierId(supplier.id); }} className={`rounded-xl border p-4 text-left transition ${selectedSupplierId === supplier.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{supplier.name}</span><span className="rounded-full bg-muted px-2 py-1 text-[10px]">{supplier.status}</span></div>
               <p className="mt-1 text-xs text-muted-foreground">{supplier.contactPhone ?? "No phone"} · {supplier._count?.products ?? 0} products</p>
               <p className="mt-1 text-xs text-muted-foreground">{supplier.deliveryCounties.join(", ") || "No delivery counties set"}</p>
@@ -277,8 +286,9 @@ export function PrivateSourcingWorkspace() {
       </div>
 
       {selectedSupplier && (
-        <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-          <section className="rounded-2xl border border-border bg-card p-5">
+        <div className="space-y-4">
+          <button type="button" className={buttonClass} onClick={() => setShowAdd(!showAdd)}>{showAdd ? "Hide product form" : "+ Add supplier product"}</button>
+          {showAdd && <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="font-display text-xl font-medium">Add supplier product</h2>
             <p className="mt-1 text-xs text-muted-foreground">Record the shop&apos;s product and your private purchase cost. This information is not shown to buyers.</p>
             <form onSubmit={createSupplierProduct} className="mt-4 space-y-3">
@@ -295,19 +305,36 @@ export function PrivateSourcingWorkspace() {
               <button className={buttonClass} disabled={busy || !["PENDING", "APPROVED"].includes(selectedSupplier.status)}>{selectedSupplier.status === "APPROVED" ? "Submit product for review" : "Save private draft"}</button>
               {selectedSupplier.status !== "APPROVED" && <p className="text-xs text-amber-300">Pending suppliers can receive private drafts. Approval is required before commercial use.</p>}
             </form>
-          </section>
+          </section>}
 
           <section className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="font-display text-xl font-medium">Supplier product catalogue</h2>
-            {products.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No products recorded for this supplier.</p> : (
-              <div className="mt-4 space-y-3">
-                {products.map((product) => <button key={product.id} type="button" onClick={() => setSelectedProductId(product.id)} className={`w-full rounded-xl border p-3 text-left ${selectedProductId === product.id ? "border-primary bg-primary/5" : "border-border"}`}>
-                  <div className="flex items-start justify-between gap-2"><span className="text-sm font-medium">{product.title}</span><span className="rounded-full bg-muted px-2 py-1 text-[10px]">{product.approvalStatus}</span></div>
-                  <p className="mt-1 text-xs text-muted-foreground">Private cost {money(product.costMinor)} · Stock {product.stockStatus} · Qty {product.availableQuantity ?? "unknown"}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{product.stockVerifiedAt ? `Verified ${new Date(product.stockVerifiedAt).toLocaleString()}` : "Not yet verified"}</p>
-                </button>)}
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-medium">Supplier product catalogue · {total}</h2>
+              <button type="button" className={buttonClass} disabled={busy} onClick={() => void runAction(async () => { await loadProducts(selectedSupplierId); await loadSuppliers(); }, "Catalogue refreshed.")}>Refresh imports</button>
+            </div>
+            <div className="my-4 grid gap-3 sm:grid-cols-2">
+              <input aria-label="Search products" className={inputClass} placeholder="Search product title or SKU" value={query} onChange={e => { setPage(1); setQuery(e.target.value); }} />
+              <select aria-label="Filter approval status" className={inputClass} value={statusFilter} onChange={e => { setPage(1); setStatusFilter(e.target.value); }}>
+                <option value="">All statuses</option>{["DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "SUSPENDED", "REMOVED"].map(s => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
+              </select>
+            </div>
+            {products.length === 0 ? <p className="text-sm text-muted-foreground">No matching products.</p> : (
+              <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+                <thead className="text-xs text-muted-foreground"><tr><th className="p-3">Product</th><th className="p-3">Private cost</th><th className="p-3">Stock / Qty</th><th className="p-3">Status</th><th className="p-3">Action</th></tr></thead>
+                <tbody>{products.map(product => <tr key={product.id} className={`border-t border-border ${selectedProductId === product.id ? "bg-primary/5" : ""}`}>
+                  <td className="p-3 font-medium">{product.title}<p className="text-xs text-muted-foreground">{product.sku || "No SKU"}</p></td>
+                  <td className="p-3 whitespace-nowrap">{money(product.costMinor)}</td>
+                  <td className="p-3">{product.stockStatus} / {product.availableQuantity ?? "unknown"}</td>
+                  <td className="p-3">{product.approvalStatus}</td>
+                  <td className="p-3"><button type="button" className="text-primary underline" onClick={() => setSelectedProductId(product.id)}>Review</button></td>
+                </tr>)}</tbody>
+              </table></div>
             )}
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <button type="button" className={buttonClass} disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</button>
+              <span className="text-sm">Page {page} of {totalPages}</span>
+              <button type="button" className={buttonClass} disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next</button>
+            </div>
           </section>
         </div>
       )}

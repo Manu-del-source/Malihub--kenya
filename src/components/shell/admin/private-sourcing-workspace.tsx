@@ -41,7 +41,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.success === false) {
     const missing = Array.isArray(body.missing) ? ` Missing: ${body.missing.join(", ")}.` : "";
-    throw new Error((body.error ?? `Request failed (${response.status})`) + missing);
+    const fields = body.fieldErrors && typeof body.fieldErrors === "object" ? Object.entries(body.fieldErrors).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : String(value)}`).join("; ") : "";
+    throw new Error((body.error ?? `Request failed (${response.status})`) + missing + (fields ? ` ${fields}` : ""));
   }
   return body as T;
 }
@@ -163,14 +164,14 @@ export function PrivateSourcingWorkspace() {
       currency: "KES",
       deliveryChargeMinor: kesInput(form.get("deliveryKes")),
       availableQuantity: Number(form.get("availableQuantity") || 0),
-      submitForReview: true,
+      submitForReview: selectedSupplier?.status === "APPROVED",
     };
     await runAction(async () => {
       const created = await api<{ data: { id: string } }>(`/api/admin/suppliers/${selectedSupplierId}/products`, { method: "POST", body: JSON.stringify(body) });
       await loadProducts(selectedSupplierId);
       setSelectedProductId(created.data.id);
       formElement.reset();
-    }, "Product submitted for review. Verify the current stock, cost and delivery charge before approval.");
+    }, selectedSupplier?.status === "APPROVED" ? "Product submitted for review. Verify stock, cost and delivery before approval." : "Private draft saved. Supplier approval is required before commercial use.");
   }
 
   async function verifyProduct(product: SupplierProduct) {
@@ -291,8 +292,8 @@ export function PrivateSourcingWorkspace() {
                 <Field label="Supplier delivery (KES)"><input name="deliveryKes" type="number" min="0" step="0.01" defaultValue="0" required className={inputClass} /></Field>
                 <Field label="Available quantity"><input name="availableQuantity" type="number" min="0" defaultValue="1" required className={inputClass} /></Field>
               </div>
-              <button className={buttonClass} disabled={busy || selectedSupplier.status !== "APPROVED"}>Submit product for review</button>
-              {selectedSupplier.status !== "APPROVED" && <p className="text-xs text-amber-300">Approve the supplier before adding products.</p>}
+              <button className={buttonClass} disabled={busy || !["PENDING", "APPROVED"].includes(selectedSupplier.status)}>{selectedSupplier.status === "APPROVED" ? "Submit product for review" : "Save private draft"}</button>
+              {selectedSupplier.status !== "APPROVED" && <p className="text-xs text-amber-300">Pending suppliers can receive private drafts. Approval is required before commercial use.</p>}
             </form>
           </section>
 
